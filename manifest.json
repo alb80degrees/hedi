@@ -1,0 +1,19 @@
+{
+  "name": "hedi — Personal Training Ledger",
+  "short_name": "hedi",
+  "description": "Personal A/B workout schedule, 90-second rest timer, and daily baseline ledger.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F6F4",
+  "theme_color": "#F6F6F4",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

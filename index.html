@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#F6F6F4">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="hedi">
+  <meta name="description" content="Personal A/B training ledger and reminder schedule.">
+  <title>hedi</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="ledger-shell">
+    <header class="masthead">
+      <div class="masthead-top">
+        <div class="brand-group">
+          <h1 class="brand-mark">hedi</h1>
+          <span class="today-stamp" id="todayStamp">Friday</span>
+        </div>
+        <button type="button" class="btn-outline" id="openRemindersBtn" aria-haspopup="dialog" aria-controls="remindersDrawer">
+          Reminders
+        </button>
+      </div>
+
+      <div class="week-strip" aria-label="Weekly session consistency">
+        <span class="week-label" id="weekLabel">Week of Nov 30</span>
+        <div class="week-dots">
+          <button type="button" class="session-pill" id="weekPillA" title="Toggle Workout A weekly completion">
+            <span class="dot" aria-hidden="true"></span>
+            <span>A: Mon / Tue</span>
+          </button>
+          <button type="button" class="session-pill" id="weekPillB" title="Toggle Workout B weekly completion">
+            <span class="dot" aria-hidden="true"></span>
+            <span>B: Fri / Sat</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <section class="habits-bar" aria-label="Daily baseline">
+      <div class="habit-row">
+        <button type="button" class="habit-check-btn" id="postureToggle" role="checkbox" aria-checked="false">
+          <span class="check-box" aria-hidden="true"></span>
+          <span class="habit-text">
+            <span class="habit-title">Daily posture reset</span>
+            <span class="habit-meta">10 wall slides (2 mins)</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="habit-row habit-row-split">
+        <button type="button" class="habit-check-btn" id="nutritionToggle" role="checkbox" aria-checked="false">
+          <span class="check-box" aria-hidden="true"></span>
+          <span class="habit-text">
+            <span class="habit-title">Daily nutrition target</span>
+            <span class="habit-meta">90–110g protein, ~1,900–2,100 kcal</span>
+          </span>
+        </button>
+        <button type="button" class="meal-ref-toggle" id="mealRefBtn" aria-expanded="false" aria-controls="quickMealDrawer">
+          Meals
+        </button>
+      </div>
+
+      <div class="quick-meals" id="quickMealDrawer" hidden>
+        <div class="meal-line">
+          <span class="meal-tag">Anchor 1</span>
+          <span>Oats with eggs, milk, and peanut butter</span>
+        </div>
+        <div class="meal-line">
+          <span class="meal-tag">Anchor 2</span>
+          <span>Steamed rice with chicken, fish, or lean pork</span>
+        </div>
+      </div>
+    </section>
+
+    <nav class="view-switcher" role="tablist" aria-label="Training views">
+      <button type="button" role="tab" class="tab-btn" id="tabA" data-view="A" aria-selected="true">
+        <span>Workout A</span>
+        <span class="up-next-dot" id="nextBadgeA" hidden title="Up next"></span>
+      </button>
+      <button type="button" role="tab" class="tab-btn" id="tabB" data-view="B" aria-selected="false">
+        <span>Workout B</span>
+        <span class="up-next-dot" id="nextBadgeB" hidden title="Up next"></span>
+      </button>
+      <button type="button" role="tab" class="tab-btn" id="tabHabits" data-view="habits" aria-selected="false">
+        <span>Daily habits</span>
+      </button>
+    </nav>
+
+    <main class="ledger-main" id="mainContent">
+      <section id="workoutView" class="view-panel">
+        <div class="workout-header">
+          <div class="workout-heading-row">
+            <h2 class="workout-title" id="workoutTitle">Workout A</h2>
+            <span class="schedule-badge" id="workoutStatusBadge">Up next</span>
+          </div>
+          <p class="workout-subtitle" id="workoutSubtitle">Shoulders, Upper Back &amp; Lower Abs</p>
+          <p class="workout-schedule-note" id="workoutScheduleNote">Primary Monday, backup Tuesday</p>
+        </div>
+
+        <ol class="exercise-list" id="exerciseList"></ol>
+
+        <div class="session-actions">
+          <button type="button" class="btn-primary" id="logSessionBtn">Log Workout A session</button>
+          <button type="button" class="btn-ghost" id="resetSetsBtn">Clear sets</button>
+        </div>
+      </section>
+
+      <section id="habitsView" class="view-panel" hidden>
+        <div class="workout-header">
+          <h2 class="workout-title">Daily baseline &amp; fuel</h2>
+          <p class="workout-subtitle">Posture alignment, protein maintenance, and weekly cadence</p>
+          <p class="workout-schedule-note">Checkboxes reset automatically at midnight</p>
+        </div>
+
+        <div class="detail-ledger">
+          <div class="detail-block">
+            <div class="detail-header">
+              <h3 class="detail-title">10 Wall Slides</h3>
+              <span class="mono-tag">2 mins daily</span>
+            </div>
+            <p class="detail-copy">Stand with tailbone, upper back, and head against a wall. Keep ribs tucked down and slide wrists overhead without arching the lower back.</p>
+          </div>
+
+          <div class="detail-block">
+            <div class="detail-header">
+              <h3 class="detail-title">Maintenance nutrition</h3>
+              <span class="mono-tag">90–110g protein</span>
+            </div>
+            <p class="detail-copy">Hold daily intake around 1,900–2,100 kcal to stay lean while supporting recovery across Monday and Friday sessions.</p>
+            <div class="meal-table">
+              <div class="meal-table-row">
+                <span class="mono-label">Meal 01</span>
+                <span>Oats + whole eggs, milk, and peanut butter</span>
+              </div>
+              <div class="meal-table-row">
+                <span class="mono-label">Meal 02</span>
+                <span>White or jasmine rice + chicken breast/thigh, fish, or lean pork</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-block">
+            <div class="detail-header">
+              <h3 class="detail-title">Weekly rhythm</h3>
+              <span class="mono-tag" id="consistencySummary">0 of 2 logged</span>
+            </div>
+            <p class="detail-copy">Workout A runs Monday (Tuesday backup). Workout B runs Friday (Saturday backup). Four recovery days keep joints fresh and posture crisp.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="rest-bar" id="restBar" aria-label="90-second rest timer">
+      <div class="rest-readout">
+        <span class="rest-label" id="restLabel">Rest timer</span>
+        <span class="rest-time" id="restTime">01:30</span>
+      </div>
+      <div class="rest-controls">
+        <button type="button" class="btn-timer-main" id="timerStartPauseBtn">Start 90s rest</button>
+        <button type="button" class="btn-timer-reset" id="timerResetBtn" aria-label="Reset rest timer">Reset</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <section class="reminders-drawer" id="remindersDrawer" role="dialog" aria-modal="true" aria-labelledby="remindersTitle" hidden>
+    <div class="drawer-header">
+      <h2 class="drawer-title" id="remindersTitle">Reminders</h2>
+      <button type="button" class="btn-close" id="closeRemindersBtn" aria-label="Close reminders panel">Close</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="drawer-section">
+        <h3 class="drawer-heading">1. In-session rest alerts</h3>
+        <p class="drawer-copy">Allow browser notifications so the 90-second rest timer chimes and surfaces a banner when a set rest finishes.</p>
+        <div class="notif-action-row">
+          <button type="button" class="btn-outline btn-full" id="enableNotifBtn">Enable notifications</button>
+          <span class="notif-status" id="notifStatusText">Permission not requested</span>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <h3 class="drawer-heading">2. Lock-screen schedule (8:00 AM &amp; 12:00 PM)</h3>
+        <p class="drawer-copy">Adding this calendar file to Apple Calendar or your phone's local calendar keeps alerts separate from Google Tasks and guarantees reliable lock-screen pings even when the browser is closed.</p>
+        <ul class="schedule-summary-list">
+          <li><strong>Monday (08:00 &amp; 12:00):</strong> Workout A full exercise list (Tuesday noted as backup)</li>
+          <li><strong>Friday (08:00 &amp; 12:00):</strong> Workout B full exercise list (Saturday noted as backup)</li>
+        </ul>
+        <button type="button" class="btn-primary btn-full" id="downloadIcsBtn">Download 8 AM &amp; 12 PM alerts</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="./app.js"></script>
+</body>
+</html>
