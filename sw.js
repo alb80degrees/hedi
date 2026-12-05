@@ -1,10 +1,14 @@
-const CACHE_NAME = 'hedi-v3';
+const CACHE_NAME = 'hedi-v4';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './manifest.json',
+  './favicon.svg',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png',
   './icon.svg'
 ];
 
