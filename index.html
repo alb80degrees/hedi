@@ -19,86 +19,44 @@
 </head>
 <body>
   <div class="ledger-shell">
-    <header class="masthead">
-      <div class="masthead-top">
-        <div class="brand-group">
-          <h1 class="brand-mark">hedi</h1>
-          <span class="today-stamp" id="todayStamp">Friday</span>
-        </div>
-        <button type="button" class="btn-outline" id="openRemindersBtn" aria-haspopup="dialog" aria-controls="remindersDrawer">
-          Reminders
+    <header class="top-bar">
+      <h1 class="brand-mark">hedi</h1>
+      <button type="button" class="menu-trigger" id="openMenuBtn" aria-haspopup="dialog" aria-controls="menuDrawer">
+        Menu
+      </button>
+    </header>
+
+    <section class="daily-strip-wrap" aria-label="Daily baseline">
+      <div class="daily-strip">
+        <button type="button" class="daily-half" id="postureToggle" role="checkbox" aria-checked="false">
+          <span class="mono-bracket" id="postureBracket" aria-hidden="true">[ ]</span>
+          <span>Posture</span>
+        </button>
+
+        <button type="button" class="daily-half daily-half-right" id="proteinToggle" aria-expanded="false" aria-controls="proteinPopover">
+          <span class="protein-status-mark" id="proteinMark" aria-hidden="true"></span>
+          <span id="proteinLabel">Protein 0/100g</span>
         </button>
       </div>
 
-      <div class="week-strip" aria-label="Weekly session consistency">
-        <span class="week-label" id="weekLabel">Week of Nov 30</span>
-        <div class="week-dots">
-          <button type="button" class="session-pill" id="weekPillA" title="Toggle Workout A weekly completion">
-            <span class="dot" aria-hidden="true"></span>
-            <span>A: Mon / Tue</span>
-          </button>
-          <button type="button" class="session-pill" id="weekPillB" title="Toggle Workout B weekly completion">
-            <span class="dot" aria-hidden="true"></span>
-            <span>B: Fri / Sat</span>
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <section class="habits-bar" id="habitsBar" aria-label="Daily baseline">
-      <button type="button" class="habits-summary-bar" id="habitsSummaryBtn" aria-expanded="false" hidden>
-        <span class="habits-summary-left">
-          <span class="habits-meter" id="habitsMeter" aria-hidden="true">[==]</span>
-          <span class="habits-summary-text">Daily habits: 2/2 done</span>
-        </span>
-        <span class="habits-summary-action" id="habitsSummaryAction">Expand</span>
-      </button>
-
-      <div class="habits-expanded" id="habitsExpanded">
-        <div class="habit-row">
-          <button type="button" class="habit-check-btn" id="postureToggle" role="checkbox" aria-checked="false">
-            <span class="check-box" aria-hidden="true"></span>
-            <span class="habit-text">
-              <span class="habit-title">Daily posture reset</span>
-              <span class="habit-meta">10 wall slides (2 mins)</span>
-            </span>
-          </button>
-        </div>
-
-        <div class="habit-row habit-row-split">
-          <button type="button" class="habit-check-btn" id="nutritionToggle" role="checkbox" aria-checked="false">
-            <span class="check-box" aria-hidden="true"></span>
-            <span class="habit-text">
-              <span class="habit-title">Daily nutrition target</span>
-              <span class="habit-meta">90–110g protein, ~1,900–2,100 kcal</span>
-            </span>
-          </button>
-          <button type="button" class="meal-ref-toggle" id="mealRefBtn" aria-expanded="false" aria-controls="quickMealDrawer">
-            Meals
-          </button>
-        </div>
-
-        <div class="quick-meals" id="quickMealDrawer" hidden>
-          <div class="meal-line">
-            <span class="meal-tag">Anchor 1</span>
-            <span>Oats with eggs, milk, and peanut butter</span>
-          </div>
-          <div class="meal-line">
-            <span class="meal-tag">Anchor 2</span>
-            <span>Steamed rice with chicken, fish, or lean pork</span>
-          </div>
-        </div>
+      <div class="protein-popover" id="proteinPopover" role="region" aria-label="Add daily protein" hidden>
+        <button type="button" class="protein-chip" data-protein-delta="15">+15g</button>
+        <button type="button" class="protein-chip" data-protein-delta="20">+20g</button>
+        <button type="button" class="protein-chip" data-protein-delta="25">+25g</button>
+        <button type="button" class="protein-chip protein-chip-undo" data-protein-delta="-10">-10g</button>
       </div>
     </section>
 
     <nav class="view-switcher" role="tablist" aria-label="Workouts">
       <button type="button" role="tab" class="tab-btn" id="tabA" data-view="A" aria-selected="true">
-        <span>Workout A</span>
-        <span class="up-next-dot" id="nextBadgeA" hidden title="Up next"></span>
+        <span class="tab-title">Workout A</span>
+        <span class="tab-day">Mon</span>
+        <span class="tab-done" id="tabDoneA" hidden>[✓]</span>
       </button>
       <button type="button" role="tab" class="tab-btn" id="tabB" data-view="B" aria-selected="false">
-        <span>Workout B</span>
-        <span class="up-next-dot" id="nextBadgeB" hidden title="Up next"></span>
+        <span class="tab-title">Workout B</span>
+        <span class="tab-day">Fri</span>
+        <span class="tab-done" id="tabDoneB" hidden>[✓]</span>
       </button>
     </nav>
     <div class="workout-progress" id="workoutProgress" role="progressbar" aria-label="Completed sets" aria-valuemin="0" aria-valuemax="15" aria-valuenow="0">
@@ -106,70 +64,99 @@
     </div>
 
     <main class="ledger-main" id="mainContent">
-      <section id="workoutView" class="view-panel">
-        <div class="workout-header">
-          <div class="workout-heading-row">
-            <h2 class="workout-title" id="workoutTitle">Workout A</h2>
-            <span class="schedule-badge" id="workoutStatusBadge">Up next</span>
-          </div>
-          <p class="workout-subtitle" id="workoutSubtitle">Shoulders, Upper Back &amp; Lower Abs</p>
-          <p class="workout-schedule-note" id="workoutScheduleNote">Primary Monday, backup Tuesday</p>
-        </div>
+      <ol class="exercise-list" id="exerciseList"></ol>
 
-        <ol class="exercise-list" id="exerciseList"></ol>
-
-        <div class="session-actions">
-          <pre class="ascii-stamp" id="asciiStamp" aria-hidden="true" hidden></pre>
-          <button type="button" class="btn-primary btn-full" id="finishWorkoutBtn">Finish Workout A</button>
-          <p class="session-confirm" id="sessionConfirm" role="status" aria-live="polite" hidden></p>
-        </div>
-      </section>
+      <div class="session-actions">
+        <pre class="ascii-stamp" id="asciiStamp" aria-hidden="true" hidden></pre>
+        <button type="button" class="btn-primary btn-full" id="finishWorkoutBtn">Finish Workout A</button>
+        <p class="session-confirm" id="sessionConfirm" role="status" aria-live="polite" hidden></p>
+      </div>
     </main>
 
     <aside class="rest-bar" id="restBar" aria-label="90-second rest timer">
       <div class="rest-readout">
-        <span class="rest-label" id="restLabel">Rest timer</span>
-        <div class="rest-time-row">
-          <span class="rest-time" id="restTime">01:30</span>
-          <span class="rest-spinner" id="restSpinner" aria-hidden="true"></span>
-        </div>
+        <span class="rest-spinner" id="restSpinner" aria-hidden="true" hidden></span>
+        <span class="rest-prefix" id="restPrefix">Rest</span>
+        <span class="rest-time" id="restTime">01:30</span>
       </div>
       <div class="rest-controls">
-        <button type="button" class="btn-timer-main" id="timerStartPauseBtn">Start 90s rest</button>
-        <button type="button" class="btn-timer-reset" id="timerResetBtn" aria-label="Reset rest timer">Reset</button>
-        <button type="button" class="btn-timer-plus" id="timerPlus15Btn" aria-label="Add 15 seconds">+15s</button>
+        <button type="button" class="rest-ctrl-btn" id="timerPlus15Btn" aria-label="Add 15 seconds" hidden>+15s</button>
+        <button type="button" class="rest-ctrl-btn rest-ctrl-primary" id="timerStartPauseBtn">Start</button>
+        <button type="button" class="rest-ctrl-btn" id="timerResetBtn" aria-label="Reset rest timer" hidden>Reset</button>
       </div>
     </aside>
   </div>
 
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
-  <section class="reminders-drawer" id="remindersDrawer" role="dialog" aria-modal="true" aria-labelledby="remindersTitle" hidden>
+  <aside class="menu-drawer" id="menuDrawer" role="dialog" aria-modal="true" aria-labelledby="menuTitle" hidden>
     <div class="drawer-header">
-      <h2 class="drawer-title" id="remindersTitle">Reminders</h2>
-      <button type="button" class="btn-close" id="closeRemindersBtn" aria-label="Close reminders panel">Close</button>
+      <h2 class="drawer-title" id="menuTitle">Menu</h2>
+      <button type="button" class="drawer-close-btn" id="closeMenuBtn" aria-label="Close menu">Close</button>
     </div>
 
     <div class="drawer-body">
-      <div class="drawer-section">
-        <h3 class="drawer-heading">1. In-session rest alerts</h3>
-        <p class="drawer-copy">Allow browser notifications so the 90-second rest timer chimes and surfaces a banner when a set rest finishes.</p>
-        <div class="notif-action-row">
+      <section class="drawer-section">
+        <div class="drawer-section-head">
+          <h3 class="drawer-heading">Weekly weight check-in</h3>
+          <span class="mono-note" id="weightWeekLabel">This week</span>
+        </div>
+        <form class="weight-form" id="weightForm">
+          <input
+            type="text"
+            inputmode="decimal"
+            class="weight-input"
+            id="weightInput"
+            placeholder="Weight (kg)"
+            maxlength="6"
+            autocomplete="off"
+            aria-label="Weekly weight in kilograms"
+          >
+          <button type="submit" class="btn-outline">Save</button>
+        </form>
+        <p class="weight-summary" id="weightSummary">No entry logged this week</p>
+      </section>
+
+      <section class="drawer-section">
+        <h3 class="drawer-heading">Reminders</h3>
+        <p class="drawer-copy">Enable browser notifications for the 90s rest chime, or add the recurring `.ics` file to Apple Calendar for lock-screen pings separate from Google Tasks.</p>
+        <div class="drawer-stack">
           <button type="button" class="btn-outline btn-full" id="enableNotifBtn">Enable notifications</button>
           <span class="notif-status" id="notifStatusText">Permission not requested</span>
+          <button type="button" class="btn-primary btn-full" id="downloadIcsBtn">Download 8 AM &amp; 12 PM alerts (.ics)</button>
         </div>
-      </div>
+      </section>
 
-      <div class="drawer-section">
-        <h3 class="drawer-heading">2. Lock-screen schedule (8:00 AM &amp; 12:00 PM)</h3>
-        <p class="drawer-copy">Adding this calendar file to Apple Calendar or your phone's local calendar keeps alerts separate from Google Tasks and guarantees reliable lock-screen pings even when the browser is closed.</p>
-        <ul class="schedule-summary-list">
-          <li><strong>Monday (08:00 &amp; 12:00):</strong> Workout A full exercise list (Tuesday noted as backup)</li>
-          <li><strong>Friday (08:00 &amp; 12:00):</strong> Workout B full exercise list (Saturday noted as backup)</li>
+      <section class="drawer-section">
+        <div class="drawer-section-head">
+          <h3 class="drawer-heading">Meal reference</h3>
+          <span class="mono-note">90–110g / ~2,000 kcal</span>
+        </div>
+        <ul class="meal-ref-list">
+          <li><span class="mono-tag">+25g</span> Chicken breast/thigh, fish, or lean pork with rice</li>
+          <li><span class="mono-tag">+20g</span> Oats with whole eggs, milk, and peanut butter</li>
+          <li><span class="mono-tag">+15g</span> 2–3 eggs, Greek yogurt, or milk/protein snack</li>
         </ul>
-        <button type="button" class="btn-primary btn-full" id="downloadIcsBtn">Download 8 AM &amp; 12 PM alerts</button>
-      </div>
+      </section>
+
+      <section class="drawer-section">
+        <h3 class="drawer-heading">Weekly log override</h3>
+        <div class="override-row">
+          <button type="button" class="btn-outline" id="overrideBtnA">Workout A: Open</button>
+          <button type="button" class="btn-outline" id="overrideBtnB">Workout B: Open</button>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h3 class="drawer-heading">Data backup</h3>
+        <div class="backup-row">
+          <button type="button" class="btn-outline" id="exportJsonBtn">Export JSON</button>
+          <button type="button" class="btn-outline" id="importJsonBtn">Import JSON</button>
+          <input type="file" id="importFileInput" accept=".json,application/json" hidden>
+        </div>
+        <p class="notif-status" id="backupStatusText" hidden></p>
+      </section>
     </div>
-  </section>
+  </aside>
 
   <script src="./app.js"></script>
 </body>

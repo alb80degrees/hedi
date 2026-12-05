@@ -4,6 +4,8 @@
   const STORAGE_KEY = 'hedi_ledger_state_v1';
   const REST_DURATION_MS = 90 * 1000;
   const PLUS_STEP_MS = 15 * 1000;
+  const PROTEIN_GOAL_GRAMS = 100;
+  const PROTEIN_COMPLETE_MIN = 90;
   const BRAILLE_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
   const WORKOUTS = {
@@ -11,7 +13,6 @@
       id: 'A',
       title: 'Workout A',
       subtitle: 'Shoulders, Upper Back & Lower Abs',
-      scheduleNote: 'Primary Monday, backup Tuesday',
       primaryDay: 'Monday',
       backupDay: 'Tuesday',
       icsByDay: 'MO',
@@ -19,35 +20,35 @@
         {
           id: 'a1',
           name: 'Feet-Elevated or Weighted Pushups',
-          prescription: '3 × 8–12',
+          prescription: '3×8–12',
           cue: 'Chest to floor, slow 2–3s descent',
           sets: 3
         },
         {
           id: 'a2',
           name: 'Dumbbell Bent-Over Rows',
-          prescription: '3 × 10–12',
+          prescription: '3×10–12',
           cue: 'Pull elbows to hips, flat back',
           sets: 3
         },
         {
           id: 'a3',
           name: 'Dumbbell Lateral Raises',
-          prescription: '3 × 12–15',
+          prescription: '3×12–15',
           cue: 'Lead with elbows, no swinging',
           sets: 3
         },
         {
           id: 'a4',
           name: 'Goblet Squats',
-          prescription: '3 × 10–12',
+          prescription: '3×10–12',
           cue: 'Chest upright, break parallel',
           sets: 3
         },
         {
           id: 'a5',
           name: 'Pelvis-Curl Lying Leg Raises',
-          prescription: '3 × 10–15',
+          prescription: '3×10–15',
           cue: 'Curl tailbone off the floor at the top',
           sets: 3
         }
@@ -57,7 +58,6 @@
       id: 'B',
       title: 'Workout B',
       subtitle: 'Posture, Arms & Weighted Abs',
-      scheduleNote: 'Primary Friday, backup Saturday',
       primaryDay: 'Friday',
       backupDay: 'Saturday',
       icsByDay: 'FR',
@@ -65,35 +65,35 @@
         {
           id: 'b1',
           name: 'Dumbbell Overhead Press',
-          prescription: '3 × 8–10',
+          prescription: '3×8–10',
           cue: 'Full lockout overhead, ribs down',
           sets: 3
         },
         {
           id: 'b2',
           name: 'Single-Arm Dumbbell Row',
-          prescription: '3 × 10–12 / side',
+          prescription: '3×10–12 / side',
           cue: 'Pause at top, full stretch down',
           sets: 3
         },
         {
           id: 'b3',
           name: 'Rear Delt Flyes (Light DBs)',
-          prescription: '3 × 15',
+          prescription: '3×15',
           cue: 'Fixes forward shoulder roll',
           sets: 3
         },
         {
           id: 'b4',
           name: 'Dumbbell Romanian Deadlift (RDL)',
-          prescription: '3 × 10–12',
+          prescription: '3×10–12',
           cue: 'Hinge hips back, soft knees',
           sets: 3
         },
         {
           id: 'b5',
           name: 'Weighted Crunches',
-          prescription: '3 × 10–15',
+          prescription: '3×10–15',
           cue: 'Dumbbell on chest, curl ribs to hips',
           sets: 3
         }
@@ -142,14 +142,6 @@
     return `Week of ${month} ${monday.getDate()}`;
   }
 
-  function formatTodayStamp(date = new Date()) {
-    return date.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'short',
-      day: 'numeric'
-    });
-  }
-
   // Friday (5) and Saturday (6) -> Workout B; Sunday (0) through Thursday (4) -> Workout A
   function getScheduledWorkout(date = new Date()) {
     const day = date.getDay();
@@ -192,9 +184,9 @@
       weekKey: currentWeekKey,
       dateKey: todayKey,
       activeView: getScheduledWorkout(),
-      mealDrawerOpen: false,
       daily: {
         posture: false,
+        proteinGrams: 0,
         nutrition: false
       },
       completedWorkouts: {
@@ -207,6 +199,7 @@
       },
       sets: createEmptySets(),
       loads: createEmptyLoads(),
+      weights: {},
       timer: {
         status: 'idle', // 'idle' | 'running' | 'paused' | 'finished'
         endTime: null,
@@ -215,8 +208,6 @@
     };
 
     if (parsed && typeof parsed === 'object') {
-      base.mealDrawerOpen = Boolean(parsed.mealDrawerOpen);
-
       // Progressive overload loads persist across sessions and weeks
       if (parsed.loads && typeof parsed.loads === 'object') {
         for (const key of Object.keys(base.loads)) {
@@ -226,10 +217,23 @@
         }
       }
 
-      // Daily habits reset cleanly at midnight when dateKey changes
+      // Weekly weight history persists across weeks
+      if (parsed.weights && typeof parsed.weights === 'object') {
+        for (const [wk, val] of Object.entries(parsed.weights)) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(wk) && typeof val === 'number' && Number.isFinite(val)) {
+            base.weights[wk] = Math.round(val * 10) / 10;
+          }
+        }
+      }
+
+      // Daily posture & protein reset cleanly at midnight when dateKey changes
       if (parsed.dateKey === todayKey && parsed.daily) {
         base.daily.posture = Boolean(parsed.daily.posture);
-        base.daily.nutrition = Boolean(parsed.daily.nutrition);
+        const grams = typeof parsed.daily.proteinGrams === 'number' && Number.isFinite(parsed.daily.proteinGrams)
+          ? Math.max(0, Math.round(parsed.daily.proteinGrams))
+          : (parsed.daily.nutrition ? PROTEIN_GOAL_GRAMS : 0);
+        base.daily.proteinGrams = grams;
+        base.daily.nutrition = grams >= PROTEIN_COMPLETE_MIN;
       }
 
       // Weekly sessions, completion dates, and sets persist across the active Monday-Sunday week
@@ -277,23 +281,25 @@
   }
 
   let state = loadState();
-  let habitsManualExpand = false;
+  const expandedCues = new Set();
+  let proteinPopoverOpen = false;
   let timerTickId = null;
   let spinnerIntervalId = null;
   let spinnerFrameIdx = 0;
   let readyFlashTimeoutId = null;
   let readyFlashActive = false;
-  let habitsMeterTimers = [];
+  let proteinMeterTimers = [];
   let stampTimerIds = [];
   const setMorphTimers = new WeakMap();
   let audioCtx = null;
 
-  function saveState() {
+  function reconcileDateAndWeek() {
+    let changed = false;
     const todayKey = getLocalDateKey();
     if (state.dateKey !== todayKey) {
       state.dateKey = todayKey;
-      state.daily = { posture: false, nutrition: false };
-      habitsManualExpand = false;
+      state.daily = { posture: false, proteinGrams: 0, nutrition: false };
+      changed = true;
     }
     const currentWeekKey = getWeekKey();
     if (state.weekKey !== currentWeekKey) {
@@ -301,8 +307,14 @@
       state.completedWorkouts = { A: false, B: false };
       state.completedDates = { A: null, B: null };
       state.sets = createEmptySets();
-      // state.loads intentionally preserved across weeks
+      // state.loads and state.weights intentionally preserved across weeks
+      changed = true;
     }
+    return changed;
+  }
+
+  function saveState() {
+    reconcileDateAndWeek();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_) {
@@ -312,46 +324,46 @@
 
   // DOM Elements
   const el = {
-    todayStamp: document.getElementById('todayStamp'),
-    weekLabel: document.getElementById('weekLabel'),
-    weekPillA: document.getElementById('weekPillA'),
-    weekPillB: document.getElementById('weekPillB'),
-    habitsSummaryBtn: document.getElementById('habitsSummaryBtn'),
-    habitsMeter: document.getElementById('habitsMeter'),
-    habitsSummaryAction: document.getElementById('habitsSummaryAction'),
-    habitsExpanded: document.getElementById('habitsExpanded'),
+    openMenuBtn: document.getElementById('openMenuBtn'),
+    closeMenuBtn: document.getElementById('closeMenuBtn'),
+    drawerBackdrop: document.getElementById('drawerBackdrop'),
+    menuDrawer: document.getElementById('menuDrawer'),
     postureToggle: document.getElementById('postureToggle'),
-    nutritionToggle: document.getElementById('nutritionToggle'),
-    mealRefBtn: document.getElementById('mealRefBtn'),
-    quickMealDrawer: document.getElementById('quickMealDrawer'),
+    postureBracket: document.getElementById('postureBracket'),
+    proteinToggle: document.getElementById('proteinToggle'),
+    proteinMark: document.getElementById('proteinMark'),
+    proteinLabel: document.getElementById('proteinLabel'),
+    proteinPopover: document.getElementById('proteinPopover'),
     tabA: document.getElementById('tabA'),
     tabB: document.getElementById('tabB'),
-    nextBadgeA: document.getElementById('nextBadgeA'),
-    nextBadgeB: document.getElementById('nextBadgeB'),
+    tabDoneA: document.getElementById('tabDoneA'),
+    tabDoneB: document.getElementById('tabDoneB'),
     workoutProgress: document.getElementById('workoutProgress'),
     workoutProgressFill: document.getElementById('workoutProgressFill'),
-    workoutTitle: document.getElementById('workoutTitle'),
-    workoutStatusBadge: document.getElementById('workoutStatusBadge'),
-    workoutSubtitle: document.getElementById('workoutSubtitle'),
-    workoutScheduleNote: document.getElementById('workoutScheduleNote'),
     exerciseList: document.getElementById('exerciseList'),
     asciiStamp: document.getElementById('asciiStamp'),
     finishWorkoutBtn: document.getElementById('finishWorkoutBtn'),
     sessionConfirm: document.getElementById('sessionConfirm'),
     restBar: document.getElementById('restBar'),
-    restLabel: document.getElementById('restLabel'),
-    restTime: document.getElementById('restTime'),
     restSpinner: document.getElementById('restSpinner'),
+    restPrefix: document.getElementById('restPrefix'),
+    restTime: document.getElementById('restTime'),
+    timerPlus15Btn: document.getElementById('timerPlus15Btn'),
     timerStartPauseBtn: document.getElementById('timerStartPauseBtn'),
     timerResetBtn: document.getElementById('timerResetBtn'),
-    timerPlus15Btn: document.getElementById('timerPlus15Btn'),
-    openRemindersBtn: document.getElementById('openRemindersBtn'),
-    closeRemindersBtn: document.getElementById('closeRemindersBtn'),
-    drawerBackdrop: document.getElementById('drawerBackdrop'),
-    remindersDrawer: document.getElementById('remindersDrawer'),
+    weightWeekLabel: document.getElementById('weightWeekLabel'),
+    weightForm: document.getElementById('weightForm'),
+    weightInput: document.getElementById('weightInput'),
+    weightSummary: document.getElementById('weightSummary'),
     enableNotifBtn: document.getElementById('enableNotifBtn'),
     notifStatusText: document.getElementById('notifStatusText'),
-    downloadIcsBtn: document.getElementById('downloadIcsBtn')
+    downloadIcsBtn: document.getElementById('downloadIcsBtn'),
+    overrideBtnA: document.getElementById('overrideBtnA'),
+    overrideBtnB: document.getElementById('overrideBtnB'),
+    exportJsonBtn: document.getElementById('exportJsonBtn'),
+    importJsonBtn: document.getElementById('importJsonBtn'),
+    importFileInput: document.getElementById('importFileInput'),
+    backupStatusText: document.getElementById('backupStatusText')
   };
 
   // Audio / Haptics / Web Notification for Rest Completion
@@ -403,7 +415,7 @@
     const title = '90s rest complete';
     const options = {
       body: 'Ready for your next set.',
-      icon: './icon.svg',
+      icon: './icon-192.png',
       tag: 'hedi-rest-timer',
       renotify: true
     };
@@ -425,11 +437,12 @@
     }
   }
 
-  // ASCII Animation Helpers
+  // ASCII Micro-Animation Helpers
   function startSpinner() {
     stopSpinner();
     if (prefersReducedMotion()) return;
     spinnerFrameIdx = 0;
+    el.restSpinner.hidden = false;
     el.restSpinner.textContent = BRAILLE_FRAMES[0];
     spinnerIntervalId = setInterval(() => {
       spinnerFrameIdx = (spinnerFrameIdx + 1) % BRAILLE_FRAMES.length;
@@ -443,6 +456,7 @@
       spinnerIntervalId = null;
     }
     el.restSpinner.textContent = '';
+    el.restSpinner.hidden = true;
   }
 
   function clearReadyFlash() {
@@ -451,27 +465,26 @@
       readyFlashTimeoutId = null;
     }
     readyFlashActive = false;
-    el.restTime.classList.remove('is-ready-flash');
   }
 
-  function clearHabitsMeterAnim() {
-    habitsMeterTimers.forEach(clearTimeout);
-    habitsMeterTimers = [];
+  function clearProteinMeterAnim() {
+    proteinMeterTimers.forEach(clearTimeout);
+    proteinMeterTimers = [];
   }
 
-  function animateHabitsMeter() {
-    clearHabitsMeterAnim();
+  function animateProteinGoalHit() {
+    clearProteinMeterAnim();
     if (prefersReducedMotion()) {
-      el.habitsMeter.textContent = '[==]';
+      el.proteinMark.textContent = '[✓]';
       return;
     }
-    el.habitsMeter.textContent = '[  ]';
-    habitsMeterTimers.push(
-      setTimeout(() => { el.habitsMeter.textContent = '[= ]'; }, 70),
-      setTimeout(() => { el.habitsMeter.textContent = '[==]'; }, 140),
+    el.proteinMark.textContent = '[  ]';
+    proteinMeterTimers.push(
+      setTimeout(() => { el.proteinMark.textContent = '[= ]'; }, 65),
+      setTimeout(() => { el.proteinMark.textContent = '[==]'; }, 130),
       setTimeout(() => {
-        el.habitsMeter.textContent = '[==]';
-        habitsMeterTimers = [];
+        el.proteinMark.textContent = '[✓]';
+        proteinMeterTimers = [];
       }, 200)
     );
   }
@@ -504,7 +517,7 @@
     el.asciiStamp.textContent = '';
 
     const steps = 10;
-    const stepMs = 40; // 10 * 40ms = 400ms left-to-right reveal
+    const stepMs = 40;
     for (let step = 1; step <= steps; step += 1) {
       const cols = Math.ceil((step / steps) * totalCols);
       const tid = setTimeout(() => {
@@ -589,9 +602,7 @@
     } else if (state.timer.status === 'finished') {
       startRestTimer(PLUS_STEP_MS);
     } else {
-      state.timer.remainingMs = (state.timer.remainingMs || REST_DURATION_MS) + PLUS_STEP_MS;
-      saveState();
-      renderTimer();
+      startRestTimer(REST_DURATION_MS + PLUS_STEP_MS);
     }
   }
 
@@ -631,69 +642,73 @@
 
   function renderTimer() {
     const { status, remainingMs } = state.timer;
-    el.restBar.classList.toggle('is-running', status === 'running');
-    el.restBar.classList.toggle('is-finished', status === 'finished');
-    el.restTime.classList.toggle('is-ready-flash', status === 'finished' && readyFlashActive);
+    const isActive = status === 'running' || status === 'paused';
+    const isFinished = status === 'finished';
+
+    el.restBar.classList.toggle('is-active', isActive);
+    el.restBar.classList.toggle('is-finished', isFinished);
 
     if (status === 'running') {
-      el.restLabel.textContent = 'Resting';
+      el.restPrefix.hidden = true;
+      el.restSpinner.hidden = prefersReducedMotion();
       el.restTime.textContent = formatMs(remainingMs);
+      el.timerPlus15Btn.hidden = false;
+      el.timerResetBtn.hidden = false;
       el.timerStartPauseBtn.textContent = 'Pause';
     } else if (status === 'paused') {
-      el.restLabel.textContent = 'Rest paused';
+      el.restPrefix.hidden = true;
+      el.restSpinner.hidden = true;
       el.restTime.textContent = formatMs(remainingMs);
+      el.timerPlus15Btn.hidden = false;
+      el.timerResetBtn.hidden = false;
       el.timerStartPauseBtn.textContent = 'Resume';
-    } else if (status === 'finished') {
-      el.restLabel.textContent = 'Rest complete';
+    } else if (isFinished) {
+      el.restPrefix.hidden = true;
+      el.restSpinner.hidden = true;
       el.restTime.textContent = readyFlashActive ? '[ READY ]' : '00:00';
-      el.timerStartPauseBtn.textContent = 'Start 90s rest';
+      el.timerPlus15Btn.hidden = false;
+      el.timerResetBtn.hidden = false;
+      el.timerStartPauseBtn.textContent = 'Start';
     } else {
-      el.restLabel.textContent = 'Rest timer';
+      // Quiet idle bar: "Rest 01:30" on left, subtle "Start" on right
+      el.restPrefix.hidden = false;
+      el.restSpinner.hidden = true;
       el.restTime.textContent = formatMs(remainingMs || REST_DURATION_MS);
-      el.timerStartPauseBtn.textContent = 'Start 90s rest';
+      el.timerPlus15Btn.hidden = true;
+      el.timerResetBtn.hidden = true;
+      el.timerStartPauseBtn.textContent = 'Start';
     }
   }
 
   // Renderers
-  function renderHeaderAndHabits() {
-    el.todayStamp.textContent = formatTodayStamp();
-    el.weekLabel.textContent = formatWeekLabel();
-
-    el.weekPillA.classList.toggle('is-done', state.completedWorkouts.A);
-    el.weekPillA.setAttribute('aria-pressed', String(state.completedWorkouts.A));
-
-    el.weekPillB.classList.toggle('is-done', state.completedWorkouts.B);
-    el.weekPillB.setAttribute('aria-pressed', String(state.completedWorkouts.B));
-
+  function renderDailyStrip() {
     el.postureToggle.setAttribute('aria-checked', String(state.daily.posture));
-    el.nutritionToggle.setAttribute('aria-checked', String(state.daily.nutrition));
+    el.postureBracket.textContent = state.daily.posture ? '[✓]' : '[ ]';
 
-    el.mealRefBtn.setAttribute('aria-expanded', String(state.mealDrawerOpen));
-    el.quickMealDrawer.hidden = !state.mealDrawerOpen;
+    const grams = state.daily.proteinGrams || 0;
+    const complete = grams >= PROTEIN_COMPLETE_MIN;
+    state.daily.nutrition = complete;
 
-    const bothDone = state.daily.posture && state.daily.nutrition;
-    if (bothDone) {
-      el.habitsSummaryBtn.hidden = false;
-      el.habitsSummaryBtn.setAttribute('aria-expanded', String(habitsManualExpand));
-      el.habitsSummaryAction.textContent = habitsManualExpand ? 'Collapse' : 'Expand';
-      el.habitsExpanded.hidden = !habitsManualExpand;
-      if (habitsMeterTimers.length === 0) {
-        el.habitsMeter.textContent = '[==]';
+    el.proteinToggle.classList.toggle('is-complete', complete);
+    el.proteinToggle.setAttribute('aria-expanded', String(proteinPopoverOpen));
+    el.proteinPopover.hidden = !proteinPopoverOpen;
+    el.proteinLabel.textContent = `Protein ${grams}/${PROTEIN_GOAL_GRAMS}g`;
+
+    if (complete) {
+      if (proteinMeterTimers.length === 0) {
+        el.proteinMark.textContent = '[✓]';
       }
     } else {
-      clearHabitsMeterAnim();
-      el.habitsSummaryBtn.hidden = true;
-      el.habitsExpanded.hidden = false;
+      clearProteinMeterAnim();
+      el.proteinMark.textContent = '';
     }
   }
 
   function renderTabs() {
-    const scheduled = getScheduledWorkout();
-    el.nextBadgeA.hidden = scheduled !== 'A';
-    el.nextBadgeB.hidden = scheduled !== 'B';
-
     el.tabA.setAttribute('aria-selected', String(state.activeView === 'A'));
     el.tabB.setAttribute('aria-selected', String(state.activeView === 'B'));
+    el.tabDoneA.hidden = !state.completedWorkouts.A;
+    el.tabDoneB.hidden = !state.completedWorkouts.B;
   }
 
   function renderProgressBar() {
@@ -713,22 +728,6 @@
     el.workoutProgressFill.style.width = `${pct}%`;
   }
 
-  function renderWorkoutHeaderBadge(workout) {
-    const scheduled = getScheduledWorkout();
-    const isLogged = state.completedWorkouts[workout.id];
-
-    el.workoutStatusBadge.classList.remove('is-logged', 'is-standby');
-    if (isLogged) {
-      el.workoutStatusBadge.textContent = 'Logged this week';
-      el.workoutStatusBadge.classList.add('is-logged');
-    } else if (scheduled === workout.id) {
-      el.workoutStatusBadge.textContent = 'Up next';
-    } else {
-      el.workoutStatusBadge.textContent = workout.primaryDay;
-      el.workoutStatusBadge.classList.add('is-standby');
-    }
-  }
-
   function renderSessionConfirm(workout) {
     const isLogged = state.completedWorkouts[workout.id];
     const loggedDateKey = state.completedDates[workout.id];
@@ -743,59 +742,47 @@
 
   function renderWorkoutPanel() {
     const workout = WORKOUTS[state.activeView];
-
-    el.workoutTitle.textContent = workout.title;
-    el.workoutSubtitle.textContent = workout.subtitle;
-    el.workoutScheduleNote.textContent = workout.scheduleNote;
-    renderWorkoutHeaderBadge(workout);
-
     el.exerciseList.innerHTML = '';
 
-    workout.exercises.forEach((exercise, idx) => {
+    workout.exercises.forEach((exercise) => {
       const setStates = state.sets[exercise.id] || [false, false, false];
       const allDone = setStates.every(Boolean);
+      const cueOpen = expandedCues.has(exercise.id);
 
       const li = document.createElement('li');
-      li.className = `exercise-row${allDone ? ' all-sets-done' : ''}`;
+      li.className = `exercise-row${allDone ? ' all-sets-done' : ''}${cueOpen ? ' is-cue-open' : ''}`;
 
-      const top = document.createElement('div');
-      top.className = 'exercise-top';
+      const mainRow = document.createElement('div');
+      mainRow.className = 'exercise-main';
 
-      const indexSpan = document.createElement('span');
-      indexSpan.className = 'exercise-index';
-      indexSpan.textContent = pad2(idx + 1);
+      const lead = document.createElement('div');
+      lead.className = 'exercise-lead';
 
-      const infoDiv = document.createElement('div');
-      infoDiv.className = 'exercise-info';
+      const nameBtn = document.createElement('button');
+      nameBtn.type = 'button';
+      nameBtn.className = 'exercise-name-btn';
+      nameBtn.setAttribute('aria-expanded', String(cueOpen));
 
-      const nameHeading = document.createElement('h3');
-      nameHeading.className = 'exercise-name';
-      nameHeading.textContent = exercise.name;
-
-      const cuePara = document.createElement('p');
-      cuePara.className = 'exercise-cue';
-      cuePara.textContent = exercise.cue;
-
-      infoDiv.appendChild(nameHeading);
-      infoDiv.appendChild(cuePara);
-      top.appendChild(indexSpan);
-      top.appendChild(infoDiv);
-
-      const bottom = document.createElement('div');
-      bottom.className = 'exercise-bottom';
-
-      const metaLeft = document.createElement('div');
-      metaLeft.className = 'exercise-meta-left';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'exercise-name';
+      nameSpan.textContent = exercise.name;
 
       const prescSpan = document.createElement('span');
       prescSpan.className = 'exercise-prescription';
       prescSpan.textContent = exercise.prescription;
 
+      nameBtn.appendChild(nameSpan);
+      nameBtn.appendChild(prescSpan);
+      lead.appendChild(nameBtn);
+
+      const controls = document.createElement('div');
+      controls.className = 'exercise-controls';
+
       const loadInput = document.createElement('input');
       loadInput.type = 'text';
       loadInput.className = 'load-input';
       loadInput.placeholder = 'Load';
-      loadInput.maxLength = 12;
+      loadInput.maxLength = 10;
       loadInput.autocomplete = 'off';
       loadInput.spellcheck = false;
       loadInput.setAttribute('aria-label', `${exercise.name} load`);
@@ -810,9 +797,6 @@
         loadInput.value = state.loads[exercise.id];
         saveState();
       });
-
-      metaLeft.appendChild(prescSpan);
-      metaLeft.appendChild(loadInput);
 
       const setGroup = document.createElement('div');
       setGroup.className = 'set-group';
@@ -830,17 +814,80 @@
         setGroup.appendChild(btn);
       });
 
-      bottom.appendChild(metaLeft);
-      bottom.appendChild(setGroup);
+      controls.appendChild(loadInput);
+      controls.appendChild(setGroup);
 
-      li.appendChild(top);
-      li.appendChild(bottom);
+      mainRow.appendChild(lead);
+      mainRow.appendChild(controls);
+
+      const cueDrawer = document.createElement('div');
+      cueDrawer.className = 'cue-drawer';
+      cueDrawer.setAttribute('aria-hidden', String(!cueOpen));
+
+      const cueInner = document.createElement('div');
+      cueInner.className = 'cue-inner';
+
+      const cuePara = document.createElement('p');
+      cuePara.className = 'exercise-cue';
+      cuePara.textContent = exercise.cue;
+
+      cueInner.appendChild(cuePara);
+      cueDrawer.appendChild(cueInner);
+
+      nameBtn.addEventListener('click', () => {
+        const nextOpen = !expandedCues.has(exercise.id);
+        if (nextOpen) expandedCues.add(exercise.id);
+        else expandedCues.delete(exercise.id);
+        li.classList.toggle('is-cue-open', nextOpen);
+        nameBtn.setAttribute('aria-expanded', String(nextOpen));
+        cueDrawer.setAttribute('aria-hidden', String(!nextOpen));
+      });
+
+      li.appendChild(mainRow);
+      li.appendChild(cueDrawer);
       el.exerciseList.appendChild(li);
     });
 
     el.finishWorkoutBtn.textContent = `Finish ${workout.title}`;
     renderSessionConfirm(workout);
     renderProgressBar();
+  }
+
+  function renderMenuDrawer() {
+    el.weightWeekLabel.textContent = formatWeekLabel();
+
+    const currentWk = state.weekKey;
+    const sortedWeeks = Object.keys(state.weights).sort();
+    const priorWeeks = sortedWeeks.filter((wk) => wk < currentWk);
+    const prevWk = priorWeeks.length > 0 ? priorWeeks[priorWeeks.length - 1] : null;
+    const currentWeight = state.weights[currentWk];
+
+    if (typeof currentWeight === 'number') {
+      if (document.activeElement !== el.weightInput) {
+        el.weightInput.value = currentWeight.toFixed(1);
+      }
+      if (prevWk !== null && typeof state.weights[prevWk] === 'number') {
+        const delta = Math.round((currentWeight - state.weights[prevWk]) * 10) / 10;
+        const sign = delta > 0 ? '+' : '';
+        el.weightSummary.textContent = `${currentWeight.toFixed(1)} kg (${sign}${delta.toFixed(1)})`;
+      } else {
+        el.weightSummary.textContent = `${currentWeight.toFixed(1)} kg`;
+      }
+    } else {
+      if (document.activeElement !== el.weightInput) {
+        el.weightInput.value = '';
+      }
+      if (prevWk !== null && typeof state.weights[prevWk] === 'number') {
+        el.weightSummary.textContent = `Last week: ${state.weights[prevWk].toFixed(1)} kg`;
+      } else {
+        el.weightSummary.textContent = 'No entry logged this week';
+      }
+    }
+
+    el.overrideBtnA.textContent = state.completedWorkouts.A ? 'Workout A: Done [✓]' : 'Workout A: Open';
+    el.overrideBtnB.textContent = state.completedWorkouts.B ? 'Workout B: Done [✓]' : 'Workout B: Open';
+
+    renderNotificationStatus();
   }
 
   function renderNotificationStatus() {
@@ -856,7 +903,7 @@
       el.notifStatusText.textContent = 'Active: 90s rest alerts enabled.';
       el.enableNotifBtn.textContent = 'Notifications enabled';
     } else if (perm === 'denied') {
-      el.notifStatusText.textContent = 'Blocked in browser settings. Enable notifications in site permissions.';
+      el.notifStatusText.textContent = 'Blocked in browser settings. Enable in site permissions.';
       el.enableNotifBtn.textContent = 'Notifications blocked';
     } else {
       el.notifStatusText.textContent = 'Permission not requested yet.';
@@ -865,11 +912,11 @@
   }
 
   function renderAll() {
-    renderHeaderAndHabits();
+    renderDailyStrip();
     renderTabs();
     renderWorkoutPanel();
     renderTimer();
-    renderNotificationStatus();
+    renderMenuDrawer();
   }
 
   // User Actions
@@ -887,7 +934,6 @@
     btn.setAttribute('aria-pressed', String(nextVal));
     rowEl.classList.toggle('all-sets-done', state.sets[exerciseId].every(Boolean));
 
-    // Auto-start (or reset & start) 90s rest timer and run 240ms ASCII morph when checking complete
     if (nextVal) {
       startRestTimer(REST_DURATION_MS);
 
@@ -929,9 +975,27 @@
     });
 
     saveState();
-    renderHeaderAndHabits();
+    renderTabs();
     renderWorkoutPanel();
+    renderMenuDrawer();
     playCompletionStamp(loggedKey, workout);
+  }
+
+  function adjustProtein(delta) {
+    reconcileDateAndWeek();
+    const prevGrams = state.daily.proteinGrams || 0;
+    const wasComplete = prevGrams >= PROTEIN_COMPLETE_MIN;
+    const nextGrams = Math.max(0, Math.min(400, prevGrams + delta));
+    const nowComplete = nextGrams >= PROTEIN_COMPLETE_MIN;
+
+    state.daily.proteinGrams = nextGrams;
+    state.daily.nutrition = nowComplete;
+
+    if (!wasComplete && nowComplete) {
+      animateProteinGoalHit();
+    }
+    saveState();
+    renderDailyStrip();
   }
 
   // ICS Calendar Generation (RFC 5545 compliant, recurring RRULE + VALARM)
@@ -1030,71 +1094,80 @@
     return lines.join('\r\n') + '\r\n';
   }
 
-  function downloadIcsFile() {
-    const icsData = generateIcsContent();
-    const blob = new Blob([icsData], { type: 'text/calendar;charset=utf-8' });
+  function downloadBlob(content, mimeType, filename) {
+    const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'hedi-workout-alerts.ics';
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function downloadIcsFile() {
+    downloadBlob(generateIcsContent(), 'text/calendar;charset=utf-8', 'hedi-workout-alerts.ics');
+  }
+
+  // JSON Backup Export & Import
+  function setBackupStatus(msg) {
+    el.backupStatusText.textContent = msg;
+    el.backupStatusText.hidden = !msg;
+  }
+
+  function exportJsonBackup() {
+    saveState();
+    const json = JSON.stringify(state, null, 2);
+    downloadBlob(json, 'application/json;charset=utf-8', `hedi-backup-${getLocalDateKey()}.json`);
+    setBackupStatus('Backup exported.');
+  }
+
+  function importJsonBackup(rawText) {
+    try {
+      const incoming = JSON.parse(rawText);
+      if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+        throw new Error('Invalid JSON structure');
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(incoming));
+      state = loadState();
+      saveState();
+      renderAll();
+      setBackupStatus('Backup restored.');
+    } catch (_) {
+      setBackupStatus('Invalid backup file.');
+    }
+  }
+
   // Event Listeners
-  el.habitsSummaryBtn.addEventListener('click', () => {
-    habitsManualExpand = !habitsManualExpand;
-    renderHeaderAndHabits();
-  });
-
   el.postureToggle.addEventListener('click', () => {
-    const wasBothDone = state.daily.posture && state.daily.nutrition;
+    reconcileDateAndWeek();
     state.daily.posture = !state.daily.posture;
-    const nowBothDone = state.daily.posture && state.daily.nutrition;
-    if (!wasBothDone && nowBothDone) {
-      habitsManualExpand = false;
-      animateHabitsMeter();
+    saveState();
+    renderDailyStrip();
+  });
+
+  el.proteinToggle.addEventListener('click', () => {
+    proteinPopoverOpen = !proteinPopoverOpen;
+    renderDailyStrip();
+  });
+
+  Array.from(el.proteinPopover.querySelectorAll('[data-protein-delta]')).forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const delta = Number(chip.getAttribute('data-protein-delta'));
+      if (Number.isFinite(delta)) {
+        adjustProtein(delta);
+      }
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!proteinPopoverOpen) return;
+    const t = e.target;
+    if (t && typeof t.closest === 'function' && !t.closest('.daily-strip-wrap')) {
+      proteinPopoverOpen = false;
+      renderDailyStrip();
     }
-    saveState();
-    renderHeaderAndHabits();
-  });
-
-  el.nutritionToggle.addEventListener('click', () => {
-    const wasBothDone = state.daily.posture && state.daily.nutrition;
-    state.daily.nutrition = !state.daily.nutrition;
-    const nowBothDone = state.daily.posture && state.daily.nutrition;
-    if (!wasBothDone && nowBothDone) {
-      habitsManualExpand = false;
-      animateHabitsMeter();
-    }
-    saveState();
-    renderHeaderAndHabits();
-  });
-
-  el.mealRefBtn.addEventListener('click', () => {
-    state.mealDrawerOpen = !state.mealDrawerOpen;
-    saveState();
-    renderHeaderAndHabits();
-  });
-
-  el.weekPillA.addEventListener('click', () => {
-    clearStampTimers();
-    const next = !state.completedWorkouts.A;
-    state.completedWorkouts.A = next;
-    state.completedDates.A = next ? (state.completedDates.A || getLocalDateKey()) : null;
-    saveState();
-    renderAll();
-  });
-
-  el.weekPillB.addEventListener('click', () => {
-    clearStampTimers();
-    const next = !state.completedWorkouts.B;
-    state.completedWorkouts.B = next;
-    state.completedDates.B = next ? (state.completedDates.B || getLocalDateKey()) : null;
-    saveState();
-    renderAll();
   });
 
   [el.tabA, el.tabB].forEach((tabBtn) => {
@@ -1116,7 +1189,7 @@
     } else if (state.timer.status === 'paused') {
       startRestTimer(state.timer.remainingMs);
     } else {
-      startRestTimer(state.timer.remainingMs || REST_DURATION_MS);
+      startRestTimer(REST_DURATION_MS);
     }
   });
 
@@ -1128,27 +1201,70 @@
     addFifteenSeconds();
   });
 
-  function openDrawer() {
-    renderNotificationStatus();
+  // Menu Slide-Over Drawer
+  function openMenu() {
+    proteinPopoverOpen = false;
+    renderDailyStrip();
+    setBackupStatus('');
+    renderMenuDrawer();
     el.drawerBackdrop.hidden = false;
-    el.remindersDrawer.hidden = false;
-    el.closeRemindersBtn.focus();
+    el.menuDrawer.hidden = false;
+    el.closeMenuBtn.focus();
   }
 
-  function closeDrawer() {
+  function closeMenu() {
     el.drawerBackdrop.hidden = true;
-    el.remindersDrawer.hidden = true;
-    el.openRemindersBtn.focus();
+    el.menuDrawer.hidden = true;
+    el.openMenuBtn.focus();
   }
 
-  el.openRemindersBtn.addEventListener('click', openDrawer);
-  el.closeRemindersBtn.addEventListener('click', closeDrawer);
-  el.drawerBackdrop.addEventListener('click', closeDrawer);
+  el.openMenuBtn.addEventListener('click', openMenu);
+  el.closeMenuBtn.addEventListener('click', closeMenu);
+  el.drawerBackdrop.addEventListener('click', closeMenu);
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !el.remindersDrawer.hidden) {
-      closeDrawer();
+    if (e.key === 'Escape') {
+      if (!el.menuDrawer.hidden) {
+        closeMenu();
+      } else if (proteinPopoverOpen) {
+        proteinPopoverOpen = false;
+        renderDailyStrip();
+      }
     }
+  });
+
+  el.weightForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = el.weightInput.value.trim().replace(',', '.');
+    const parsed = parseFloat(raw);
+    if (!Number.isFinite(parsed) || parsed < 20 || parsed > 300) {
+      el.weightSummary.textContent = 'Enter a valid weight in kg (e.g. 53.0)';
+      return;
+    }
+    const rounded = Math.round(parsed * 10) / 10;
+    state.weights[state.weekKey] = rounded;
+    el.weightInput.value = rounded.toFixed(1);
+    el.weightInput.blur();
+    saveState();
+    renderMenuDrawer();
+  });
+
+  el.overrideBtnA.addEventListener('click', () => {
+    clearStampTimers();
+    const next = !state.completedWorkouts.A;
+    state.completedWorkouts.A = next;
+    state.completedDates.A = next ? (state.completedDates.A || getLocalDateKey()) : null;
+    saveState();
+    renderAll();
+  });
+
+  el.overrideBtnB.addEventListener('click', () => {
+    clearStampTimers();
+    const next = !state.completedWorkouts.B;
+    state.completedWorkouts.B = next;
+    state.completedDates.B = next ? (state.completedDates.B || getLocalDateKey()) : null;
+    saveState();
+    renderAll();
   });
 
   el.enableNotifBtn.addEventListener('click', async () => {
@@ -1167,14 +1283,26 @@
 
   el.downloadIcsBtn.addEventListener('click', downloadIcsFile);
 
+  el.exportJsonBtn.addEventListener('click', exportJsonBackup);
+  el.importJsonBtn.addEventListener('click', () => {
+    el.importFileInput.value = '';
+    el.importFileInput.click();
+  });
+  el.importFileInput.addEventListener('change', async () => {
+    const file = el.importFileInput.files && el.importFileInput.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      importJsonBackup(text);
+    } catch (_) {
+      setBackupStatus('Failed to read file.');
+    }
+  });
+
   // Reconcile timer & midnight rollover whenever user returns to the app
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      const todayKey = getLocalDateKey();
-      if (state.dateKey !== todayKey) {
-        state.dateKey = todayKey;
-        state.daily = { posture: false, nutrition: false };
-        habitsManualExpand = false;
+      if (reconcileDateAndWeek()) {
         saveState();
       }
       if (state.timer.status === 'running') {
@@ -1184,7 +1312,7 @@
     }
   });
 
-  // Also respond live if OS reduced-motion setting flips mid-session
+  // Respond live if OS reduced-motion setting flips mid-session
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onMotionChange = () => {
@@ -1192,7 +1320,7 @@
         stopSpinner();
         clearReadyFlash();
         clearStampTimers();
-        clearHabitsMeterAnim();
+        clearProteinMeterAnim();
         renderAll();
       } else if (state.timer.status === 'running') {
         startSpinner();
