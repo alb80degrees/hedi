@@ -47,7 +47,10 @@
 
     <section class="habits-bar" id="habitsBar" aria-label="Daily baseline">
       <button type="button" class="habits-summary-bar" id="habitsSummaryBtn" aria-expanded="false" hidden>
-        <span class="habits-summary-text">Daily habits: 2/2 done</span>
+        <span class="habits-summary-left">
+          <span class="habits-meter" id="habitsMeter" aria-hidden="true">[==]</span>
+          <span class="habits-summary-text">Daily habits: 2/2 done</span>
+        </span>
         <span class="habits-summary-action" id="habitsSummaryAction">Expand</span>
       </button>
 
@@ -116,6 +119,7 @@
         <ol class="exercise-list" id="exerciseList"></ol>
 
         <div class="session-actions">
+          <pre class="ascii-stamp" id="asciiStamp" aria-hidden="true" hidden></pre>
           <button type="button" class="btn-primary btn-full" id="finishWorkoutBtn">Finish Workout A</button>
           <p class="session-confirm" id="sessionConfirm" role="status" aria-live="polite" hidden></p>
         </div>
@@ -125,7 +129,10 @@
     <aside class="rest-bar" id="restBar" aria-label="90-second rest timer">
       <div class="rest-readout">
         <span class="rest-label" id="restLabel">Rest timer</span>
-        <span class="rest-time" id="restTime">01:30</span>
+        <div class="rest-time-row">
+          <span class="rest-time" id="restTime">01:30</span>
+          <span class="rest-spinner" id="restSpinner" aria-hidden="true"></span>
+        </div>
       </div>
       <div class="rest-controls">
         <button type="button" class="btn-timer-main" id="timerStartPauseBtn">Start 90s rest</button>

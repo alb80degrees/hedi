@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hedi-ledger-v2';
+const CACHE_NAME = 'hedi-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -8,24 +8,50 @@ const CORE_ASSETS = [
   './icon.svg'
 ];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+function isNetworkFirstRequest(request, url) {
+  if (request.mode === 'navigate') return true;
+  const p = url.pathname;
+  return (
+    p.endsWith('/') ||
+    p.endsWith('/index.html') ||
+    p.endsWith('/styles.css') ||
+    p.endsWith('/app.js')
   );
+}
+
+self.addEventListener('install', (event) => {
   self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        CORE_ASSETS.map((assetUrl) =>
+          fetch(assetUrl, { cache: 'reload' })
+            .then((response) => {
+              if (response && response.status === 200) {
+                return cache.put(assetUrl, response);
+              }
+              return cache.add(assetUrl);
+            })
+            .catch(() => cache.add(assetUrl))
+        )
+      )
+    )
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
-    )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -33,24 +59,44 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Cache-first for same-origin app shell assets
   if (url.origin === self.location.origin) {
+    // Network-first for HTML, CSS, and JS so GitHub Pages deploys appear immediately on iOS
+    if (isNetworkFirstRequest(event.request, url)) {
+      event.respondWith(
+        fetch(event.request, { cache: 'no-cache' })
+          .then((response) => {
+            if (response && response.status === 200) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+            }
+            return response;
+          })
+          .catch(() =>
+            caches.match(event.request).then((cached) => cached || caches.match('./index.html'))
+          )
+      );
+      return;
+    }
+
+    // Cache-first for static icons and manifest
     event.respondWith(
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
-        return fetch(event.request).then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return response;
-        }).catch(() => caches.match('./index.html'));
+        return fetch(event.request)
+          .then((response) => {
+            if (response && response.status === 200) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+            }
+            return response;
+          })
+          .catch(() => caches.match('./index.html'));
       })
     );
     return;
   }
 
-  // Stale-while-revalidate for Google Fonts so typography caches offline after first visit
+  // Stale-while-revalidate for Google Fonts
   if (url.hostname.includes('googleapis.com') || url.hostname.includes('gstatic.com')) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>

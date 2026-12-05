@@ -202,6 +202,21 @@ button:focus-visible {
   border-top: 1px solid var(--hairline);
 }
 
+.habits-summary-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.habits-meter {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--oxblood);
+  white-space: pre;
+}
+
 .habits-summary-text {
   font-family: var(--font-mono);
   font-size: 0.76rem;
@@ -597,6 +612,18 @@ button:focus-visible {
   gap: 8px;
 }
 
+.ascii-stamp {
+  margin: 0;
+  padding: 6px 0 2px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  line-height: 1.25;
+  color: var(--oxblood);
+  white-space: pre;
+  overflow: hidden;
+  max-width: 100%;
+}
+
 .btn-primary {
   width: 100%;
   min-height: 46px;
@@ -671,12 +698,33 @@ button:focus-visible {
   color: var(--paper);
 }
 
+.rest-time-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
 .rest-time {
   font-family: var(--font-mono);
   font-size: 1.2rem;
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.25;
+  white-space: nowrap;
+}
+
+.rest-time.is-ready-flash {
+  font-size: 0.94rem;
+  letter-spacing: 0;
+}
+
+.rest-spinner {
+  display: inline-block;
+  width: 1ch;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  line-height: 1;
+  color: var(--oxblood);
 }
 
 .rest-bar.is-running .rest-time {
@@ -839,4 +887,14 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

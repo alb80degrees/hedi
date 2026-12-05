@@ -4,6 +4,7 @@
   const STORAGE_KEY = 'hedi_ledger_state_v1';
   const REST_DURATION_MS = 90 * 1000;
   const PLUS_STEP_MS = 15 * 1000;
+  const BRAILLE_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
   const WORKOUTS = {
     A: {
@@ -99,6 +100,13 @@
       ]
     }
   };
+
+  function prefersReducedMotion() {
+    return Boolean(
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
 
   function pad2(n) {
     return String(n).padStart(2, '0');
@@ -271,6 +279,13 @@
   let state = loadState();
   let habitsManualExpand = false;
   let timerTickId = null;
+  let spinnerIntervalId = null;
+  let spinnerFrameIdx = 0;
+  let readyFlashTimeoutId = null;
+  let readyFlashActive = false;
+  let habitsMeterTimers = [];
+  let stampTimerIds = [];
+  const setMorphTimers = new WeakMap();
   let audioCtx = null;
 
   function saveState() {
@@ -302,6 +317,7 @@
     weekPillA: document.getElementById('weekPillA'),
     weekPillB: document.getElementById('weekPillB'),
     habitsSummaryBtn: document.getElementById('habitsSummaryBtn'),
+    habitsMeter: document.getElementById('habitsMeter'),
     habitsSummaryAction: document.getElementById('habitsSummaryAction'),
     habitsExpanded: document.getElementById('habitsExpanded'),
     postureToggle: document.getElementById('postureToggle'),
@@ -319,11 +335,13 @@
     workoutSubtitle: document.getElementById('workoutSubtitle'),
     workoutScheduleNote: document.getElementById('workoutScheduleNote'),
     exerciseList: document.getElementById('exerciseList'),
+    asciiStamp: document.getElementById('asciiStamp'),
     finishWorkoutBtn: document.getElementById('finishWorkoutBtn'),
     sessionConfirm: document.getElementById('sessionConfirm'),
     restBar: document.getElementById('restBar'),
     restLabel: document.getElementById('restLabel'),
     restTime: document.getElementById('restTime'),
+    restSpinner: document.getElementById('restSpinner'),
     timerStartPauseBtn: document.getElementById('timerStartPauseBtn'),
     timerResetBtn: document.getElementById('timerResetBtn'),
     timerPlus15Btn: document.getElementById('timerPlus15Btn'),
@@ -407,6 +425,105 @@
     }
   }
 
+  // ASCII Animation Helpers
+  function startSpinner() {
+    stopSpinner();
+    if (prefersReducedMotion()) return;
+    spinnerFrameIdx = 0;
+    el.restSpinner.textContent = BRAILLE_FRAMES[0];
+    spinnerIntervalId = setInterval(() => {
+      spinnerFrameIdx = (spinnerFrameIdx + 1) % BRAILLE_FRAMES.length;
+      el.restSpinner.textContent = BRAILLE_FRAMES[spinnerFrameIdx];
+    }, 120);
+  }
+
+  function stopSpinner() {
+    if (spinnerIntervalId !== null) {
+      clearInterval(spinnerIntervalId);
+      spinnerIntervalId = null;
+    }
+    el.restSpinner.textContent = '';
+  }
+
+  function clearReadyFlash() {
+    if (readyFlashTimeoutId !== null) {
+      clearTimeout(readyFlashTimeoutId);
+      readyFlashTimeoutId = null;
+    }
+    readyFlashActive = false;
+    el.restTime.classList.remove('is-ready-flash');
+  }
+
+  function clearHabitsMeterAnim() {
+    habitsMeterTimers.forEach(clearTimeout);
+    habitsMeterTimers = [];
+  }
+
+  function animateHabitsMeter() {
+    clearHabitsMeterAnim();
+    if (prefersReducedMotion()) {
+      el.habitsMeter.textContent = '[==]';
+      return;
+    }
+    el.habitsMeter.textContent = '[  ]';
+    habitsMeterTimers.push(
+      setTimeout(() => { el.habitsMeter.textContent = '[= ]'; }, 70),
+      setTimeout(() => { el.habitsMeter.textContent = '[==]'; }, 140),
+      setTimeout(() => {
+        el.habitsMeter.textContent = '[==]';
+        habitsMeterTimers = [];
+      }, 200)
+    );
+  }
+
+  function clearStampTimers() {
+    stampTimerIds.forEach(clearTimeout);
+    stampTimerIds = [];
+    el.asciiStamp.hidden = true;
+    el.asciiStamp.textContent = '';
+  }
+
+  function playCompletionStamp(dateKey, workout) {
+    clearStampTimers();
+    const shortDate = formatShortDateFromKey(dateKey);
+
+    if (prefersReducedMotion()) {
+      renderSessionConfirm(workout);
+      return;
+    }
+
+    const inner = ` [ SESSION LOGGED // ${shortDate.toUpperCase()} ] `;
+    const rule = '─'.repeat(inner.length);
+    const line1 = `┌${rule}┐`;
+    const line2 = `│${inner}│`;
+    const line3 = `└${rule}┘`;
+    const totalCols = line1.length;
+
+    el.sessionConfirm.hidden = true;
+    el.asciiStamp.hidden = false;
+    el.asciiStamp.textContent = '';
+
+    const steps = 10;
+    const stepMs = 40; // 10 * 40ms = 400ms left-to-right reveal
+    for (let step = 1; step <= steps; step += 1) {
+      const cols = Math.ceil((step / steps) * totalCols);
+      const tid = setTimeout(() => {
+        el.asciiStamp.textContent = [
+          line1.slice(0, cols),
+          line2.slice(0, cols),
+          line3.slice(0, cols)
+        ].join('\n');
+      }, (step - 1) * stepMs);
+      stampTimerIds.push(tid);
+    }
+
+    const settleTid = setTimeout(() => {
+      clearStampTimers();
+      renderSessionConfirm(WORKOUTS[state.activeView]);
+    }, 2000);
+    stampTimerIds.push(settleTid);
+  }
+
   // Rest Timer Controls
   function formatMs(ms) {
     const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
@@ -425,10 +542,12 @@
   function startRestTimer(durationMs = REST_DURATION_MS) {
     ensureAudioReady();
     clearTimerInterval();
+    clearReadyFlash();
     state.timer.status = 'running';
     state.timer.remainingMs = durationMs;
     state.timer.endTime = Date.now() + durationMs;
     saveState();
+    startSpinner();
     renderTimer();
     timerTickId = setInterval(tickRestTimer, 200);
   }
@@ -436,6 +555,8 @@
   function pauseRestTimer() {
     if (state.timer.status !== 'running') return;
     clearTimerInterval();
+    stopSpinner();
+    clearReadyFlash();
     const left = Math.max(0, state.timer.endTime - Date.now());
     state.timer.status = left > 0 ? 'paused' : 'idle';
     state.timer.remainingMs = left > 0 ? left : REST_DURATION_MS;
@@ -446,6 +567,8 @@
 
   function resetRestTimer() {
     clearTimerInterval();
+    stopSpinner();
+    clearReadyFlash();
     state.timer.status = 'idle';
     state.timer.remainingMs = REST_DURATION_MS;
     state.timer.endTime = null;
@@ -475,16 +598,30 @@
   function tickRestTimer() {
     if (state.timer.status !== 'running' || !state.timer.endTime) {
       clearTimerInterval();
+      stopSpinner();
       return;
     }
     const remaining = state.timer.endTime - Date.now();
     if (remaining <= 0) {
       clearTimerInterval();
+      stopSpinner();
       state.timer.status = 'finished';
       state.timer.remainingMs = 0;
       state.timer.endTime = null;
       saveState();
-      renderTimer();
+
+      if (!prefersReducedMotion()) {
+        readyFlashActive = true;
+        renderTimer();
+        readyFlashTimeoutId = setTimeout(() => {
+          readyFlashActive = false;
+          readyFlashTimeoutId = null;
+          renderTimer();
+        }, 1500);
+      } else {
+        renderTimer();
+      }
+
       playCompletionChime();
       return;
     }
@@ -496,6 +633,7 @@
     const { status, remainingMs } = state.timer;
     el.restBar.classList.toggle('is-running', status === 'running');
     el.restBar.classList.toggle('is-finished', status === 'finished');
+    el.restTime.classList.toggle('is-ready-flash', status === 'finished' && readyFlashActive);
 
     if (status === 'running') {
       el.restLabel.textContent = 'Resting';
@@ -507,7 +645,7 @@
       el.timerStartPauseBtn.textContent = 'Resume';
     } else if (status === 'finished') {
       el.restLabel.textContent = 'Rest complete';
-      el.restTime.textContent = '00:00';
+      el.restTime.textContent = readyFlashActive ? '[ READY ]' : '00:00';
       el.timerStartPauseBtn.textContent = 'Start 90s rest';
     } else {
       el.restLabel.textContent = 'Rest timer';
@@ -539,7 +677,11 @@
       el.habitsSummaryBtn.setAttribute('aria-expanded', String(habitsManualExpand));
       el.habitsSummaryAction.textContent = habitsManualExpand ? 'Collapse' : 'Expand';
       el.habitsExpanded.hidden = !habitsManualExpand;
+      if (habitsMeterTimers.length === 0) {
+        el.habitsMeter.textContent = '[==]';
+      }
     } else {
+      clearHabitsMeterAnim();
       el.habitsSummaryBtn.hidden = true;
       el.habitsExpanded.hidden = false;
     }
@@ -571,14 +713,9 @@
     el.workoutProgressFill.style.width = `${pct}%`;
   }
 
-  function renderWorkoutPanel() {
-    const workout = WORKOUTS[state.activeView];
+  function renderWorkoutHeaderBadge(workout) {
     const scheduled = getScheduledWorkout();
     const isLogged = state.completedWorkouts[workout.id];
-
-    el.workoutTitle.textContent = workout.title;
-    el.workoutSubtitle.textContent = workout.subtitle;
-    el.workoutScheduleNote.textContent = workout.scheduleNote;
 
     el.workoutStatusBadge.classList.remove('is-logged', 'is-standby');
     if (isLogged) {
@@ -590,6 +727,27 @@
       el.workoutStatusBadge.textContent = workout.primaryDay;
       el.workoutStatusBadge.classList.add('is-standby');
     }
+  }
+
+  function renderSessionConfirm(workout) {
+    const isLogged = state.completedWorkouts[workout.id];
+    const loggedDateKey = state.completedDates[workout.id];
+    if (isLogged && loggedDateKey && el.asciiStamp.hidden) {
+      el.sessionConfirm.textContent = `Logged for ${formatShortDateFromKey(loggedDateKey)}`;
+      el.sessionConfirm.hidden = false;
+    } else {
+      el.sessionConfirm.textContent = '';
+      el.sessionConfirm.hidden = true;
+    }
+  }
+
+  function renderWorkoutPanel() {
+    const workout = WORKOUTS[state.activeView];
+
+    el.workoutTitle.textContent = workout.title;
+    el.workoutSubtitle.textContent = workout.subtitle;
+    el.workoutScheduleNote.textContent = workout.scheduleNote;
+    renderWorkoutHeaderBadge(workout);
 
     el.exerciseList.innerHTML = '';
 
@@ -668,7 +826,7 @@
         btn.setAttribute('aria-pressed', String(done));
         btn.setAttribute('aria-label', `${exercise.name}, set ${setIdx + 1}`);
         btn.textContent = String(setIdx + 1);
-        btn.addEventListener('click', () => toggleExerciseSet(workout.id, exercise.id, setIdx));
+        btn.addEventListener('click', () => toggleExerciseSet(workout.id, exercise.id, setIdx, btn, li));
         setGroup.appendChild(btn);
       });
 
@@ -681,16 +839,7 @@
     });
 
     el.finishWorkoutBtn.textContent = `Finish ${workout.title}`;
-
-    const loggedDateKey = state.completedDates[workout.id];
-    if (isLogged && loggedDateKey) {
-      el.sessionConfirm.textContent = `Logged for ${formatShortDateFromKey(loggedDateKey)}`;
-      el.sessionConfirm.hidden = false;
-    } else {
-      el.sessionConfirm.textContent = '';
-      el.sessionConfirm.hidden = true;
-    }
-
+    renderSessionConfirm(workout);
     renderProgressBar();
   }
 
@@ -724,18 +873,46 @@
   }
 
   // User Actions
-  function toggleExerciseSet(workoutId, exerciseId, setIdx) {
+  function toggleExerciseSet(workoutId, exerciseId, setIdx, btn, rowEl) {
+    const existingTimers = setMorphTimers.get(btn);
+    if (existingTimers) {
+      existingTimers.forEach(clearTimeout);
+      setMorphTimers.delete(btn);
+    }
+
     const current = state.sets[exerciseId][setIdx];
     const nextVal = !current;
     state.sets[exerciseId][setIdx] = nextVal;
 
-    // Auto-start (or reset & start) 90s rest timer only when marking a set complete
+    btn.setAttribute('aria-pressed', String(nextVal));
+    rowEl.classList.toggle('all-sets-done', state.sets[exerciseId].every(Boolean));
+
+    // Auto-start (or reset & start) 90s rest timer and run 240ms ASCII morph when checking complete
     if (nextVal) {
       startRestTimer(REST_DURATION_MS);
+
+      if (prefersReducedMotion()) {
+        btn.textContent = String(setIdx + 1);
+      } else {
+        const frames = ['[', '/', '*', '✓'];
+        btn.textContent = frames[0];
+        const timers = [
+          setTimeout(() => { btn.textContent = frames[1]; }, 60),
+          setTimeout(() => { btn.textContent = frames[2]; }, 120),
+          setTimeout(() => { btn.textContent = frames[3]; }, 180),
+          setTimeout(() => {
+            btn.textContent = String(setIdx + 1);
+            setMorphTimers.delete(btn);
+          }, 240)
+        ];
+        setMorphTimers.set(btn, timers);
+      }
+    } else {
+      btn.textContent = String(setIdx + 1);
     }
 
     saveState();
-    renderWorkoutPanel();
+    renderProgressBar();
   }
 
   function finishActiveWorkout() {
@@ -743,8 +920,9 @@
     const workout = WORKOUTS[id];
     if (!workout) return;
 
+    const loggedKey = getLocalDateKey();
     state.completedWorkouts[id] = true;
-    state.completedDates[id] = getLocalDateKey();
+    state.completedDates[id] = loggedKey;
 
     workout.exercises.forEach((ex) => {
       state.sets[ex.id] = [false, false, false];
@@ -753,6 +931,7 @@
     saveState();
     renderHeaderAndHabits();
     renderWorkoutPanel();
+    playCompletionStamp(loggedKey, workout);
   }
 
   // ICS Calendar Generation (RFC 5545 compliant, recurring RRULE + VALARM)
@@ -871,18 +1050,24 @@
   });
 
   el.postureToggle.addEventListener('click', () => {
+    const wasBothDone = state.daily.posture && state.daily.nutrition;
     state.daily.posture = !state.daily.posture;
-    if (state.daily.posture && state.daily.nutrition) {
+    const nowBothDone = state.daily.posture && state.daily.nutrition;
+    if (!wasBothDone && nowBothDone) {
       habitsManualExpand = false;
+      animateHabitsMeter();
     }
     saveState();
     renderHeaderAndHabits();
   });
 
   el.nutritionToggle.addEventListener('click', () => {
+    const wasBothDone = state.daily.posture && state.daily.nutrition;
     state.daily.nutrition = !state.daily.nutrition;
-    if (state.daily.posture && state.daily.nutrition) {
+    const nowBothDone = state.daily.posture && state.daily.nutrition;
+    if (!wasBothDone && nowBothDone) {
       habitsManualExpand = false;
+      animateHabitsMeter();
     }
     saveState();
     renderHeaderAndHabits();
@@ -895,6 +1080,7 @@
   });
 
   el.weekPillA.addEventListener('click', () => {
+    clearStampTimers();
     const next = !state.completedWorkouts.A;
     state.completedWorkouts.A = next;
     state.completedDates.A = next ? (state.completedDates.A || getLocalDateKey()) : null;
@@ -903,6 +1089,7 @@
   });
 
   el.weekPillB.addEventListener('click', () => {
+    clearStampTimers();
     const next = !state.completedWorkouts.B;
     state.completedWorkouts.B = next;
     state.completedDates.B = next ? (state.completedDates.B || getLocalDateKey()) : null;
@@ -914,6 +1101,7 @@
     tabBtn.addEventListener('click', () => {
       const targetView = tabBtn.getAttribute('data-view');
       if (!targetView || state.activeView === targetView) return;
+      clearStampTimers();
       state.activeView = targetView;
       renderTabs();
       renderWorkoutPanel();
@@ -996,9 +1184,29 @@
     }
   });
 
+  // Also respond live if OS reduced-motion setting flips mid-session
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onMotionChange = () => {
+      if (mq.matches) {
+        stopSpinner();
+        clearReadyFlash();
+        clearStampTimers();
+        clearHabitsMeterAnim();
+        renderAll();
+      } else if (state.timer.status === 'running') {
+        startSpinner();
+      }
+    };
+    if (mq.addEventListener) {
+      mq.addEventListener('change', onMotionChange);
+    }
+  }
+
   // Initialize
   renderAll();
   if (state.timer.status === 'running') {
+    startSpinner();
     timerTickId = setInterval(tickRestTimer, 200);
   }
 
