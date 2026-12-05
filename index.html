@@ -45,43 +45,50 @@
       </div>
     </header>
 
-    <section class="habits-bar" aria-label="Daily baseline">
-      <div class="habit-row">
-        <button type="button" class="habit-check-btn" id="postureToggle" role="checkbox" aria-checked="false">
-          <span class="check-box" aria-hidden="true"></span>
-          <span class="habit-text">
-            <span class="habit-title">Daily posture reset</span>
-            <span class="habit-meta">10 wall slides (2 mins)</span>
-          </span>
-        </button>
-      </div>
+    <section class="habits-bar" id="habitsBar" aria-label="Daily baseline">
+      <button type="button" class="habits-summary-bar" id="habitsSummaryBtn" aria-expanded="false" hidden>
+        <span class="habits-summary-text">Daily habits: 2/2 done</span>
+        <span class="habits-summary-action" id="habitsSummaryAction">Expand</span>
+      </button>
 
-      <div class="habit-row habit-row-split">
-        <button type="button" class="habit-check-btn" id="nutritionToggle" role="checkbox" aria-checked="false">
-          <span class="check-box" aria-hidden="true"></span>
-          <span class="habit-text">
-            <span class="habit-title">Daily nutrition target</span>
-            <span class="habit-meta">90–110g protein, ~1,900–2,100 kcal</span>
-          </span>
-        </button>
-        <button type="button" class="meal-ref-toggle" id="mealRefBtn" aria-expanded="false" aria-controls="quickMealDrawer">
-          Meals
-        </button>
-      </div>
-
-      <div class="quick-meals" id="quickMealDrawer" hidden>
-        <div class="meal-line">
-          <span class="meal-tag">Anchor 1</span>
-          <span>Oats with eggs, milk, and peanut butter</span>
+      <div class="habits-expanded" id="habitsExpanded">
+        <div class="habit-row">
+          <button type="button" class="habit-check-btn" id="postureToggle" role="checkbox" aria-checked="false">
+            <span class="check-box" aria-hidden="true"></span>
+            <span class="habit-text">
+              <span class="habit-title">Daily posture reset</span>
+              <span class="habit-meta">10 wall slides (2 mins)</span>
+            </span>
+          </button>
         </div>
-        <div class="meal-line">
-          <span class="meal-tag">Anchor 2</span>
-          <span>Steamed rice with chicken, fish, or lean pork</span>
+
+        <div class="habit-row habit-row-split">
+          <button type="button" class="habit-check-btn" id="nutritionToggle" role="checkbox" aria-checked="false">
+            <span class="check-box" aria-hidden="true"></span>
+            <span class="habit-text">
+              <span class="habit-title">Daily nutrition target</span>
+              <span class="habit-meta">90–110g protein, ~1,900–2,100 kcal</span>
+            </span>
+          </button>
+          <button type="button" class="meal-ref-toggle" id="mealRefBtn" aria-expanded="false" aria-controls="quickMealDrawer">
+            Meals
+          </button>
+        </div>
+
+        <div class="quick-meals" id="quickMealDrawer" hidden>
+          <div class="meal-line">
+            <span class="meal-tag">Anchor 1</span>
+            <span>Oats with eggs, milk, and peanut butter</span>
+          </div>
+          <div class="meal-line">
+            <span class="meal-tag">Anchor 2</span>
+            <span>Steamed rice with chicken, fish, or lean pork</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <nav class="view-switcher" role="tablist" aria-label="Training views">
+    <nav class="view-switcher" role="tablist" aria-label="Workouts">
       <button type="button" role="tab" class="tab-btn" id="tabA" data-view="A" aria-selected="true">
         <span>Workout A</span>
         <span class="up-next-dot" id="nextBadgeA" hidden title="Up next"></span>
@@ -90,10 +97,10 @@
         <span>Workout B</span>
         <span class="up-next-dot" id="nextBadgeB" hidden title="Up next"></span>
       </button>
-      <button type="button" role="tab" class="tab-btn" id="tabHabits" data-view="habits" aria-selected="false">
-        <span>Daily habits</span>
-      </button>
     </nav>
+    <div class="workout-progress" id="workoutProgress" role="progressbar" aria-label="Completed sets" aria-valuemin="0" aria-valuemax="15" aria-valuenow="0">
+      <div class="workout-progress-fill" id="workoutProgressFill"></div>
+    </div>
 
     <main class="ledger-main" id="mainContent">
       <section id="workoutView" class="view-panel">
@@ -109,52 +116,8 @@
         <ol class="exercise-list" id="exerciseList"></ol>
 
         <div class="session-actions">
-          <button type="button" class="btn-primary" id="logSessionBtn">Log Workout A session</button>
-          <button type="button" class="btn-ghost" id="resetSetsBtn">Clear sets</button>
-        </div>
-      </section>
-
-      <section id="habitsView" class="view-panel" hidden>
-        <div class="workout-header">
-          <h2 class="workout-title">Daily baseline &amp; fuel</h2>
-          <p class="workout-subtitle">Posture alignment, protein maintenance, and weekly cadence</p>
-          <p class="workout-schedule-note">Checkboxes reset automatically at midnight</p>
-        </div>
-
-        <div class="detail-ledger">
-          <div class="detail-block">
-            <div class="detail-header">
-              <h3 class="detail-title">10 Wall Slides</h3>
-              <span class="mono-tag">2 mins daily</span>
-            </div>
-            <p class="detail-copy">Stand with tailbone, upper back, and head against a wall. Keep ribs tucked down and slide wrists overhead without arching the lower back.</p>
-          </div>
-
-          <div class="detail-block">
-            <div class="detail-header">
-              <h3 class="detail-title">Maintenance nutrition</h3>
-              <span class="mono-tag">90–110g protein</span>
-            </div>
-            <p class="detail-copy">Hold daily intake around 1,900–2,100 kcal to stay lean while supporting recovery across Monday and Friday sessions.</p>
-            <div class="meal-table">
-              <div class="meal-table-row">
-                <span class="mono-label">Meal 01</span>
-                <span>Oats + whole eggs, milk, and peanut butter</span>
-              </div>
-              <div class="meal-table-row">
-                <span class="mono-label">Meal 02</span>
-                <span>White or jasmine rice + chicken breast/thigh, fish, or lean pork</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="detail-block">
-            <div class="detail-header">
-              <h3 class="detail-title">Weekly rhythm</h3>
-              <span class="mono-tag" id="consistencySummary">0 of 2 logged</span>
-            </div>
-            <p class="detail-copy">Workout A runs Monday (Tuesday backup). Workout B runs Friday (Saturday backup). Four recovery days keep joints fresh and posture crisp.</p>
-          </div>
+          <button type="button" class="btn-primary btn-full" id="finishWorkoutBtn">Finish Workout A</button>
+          <p class="session-confirm" id="sessionConfirm" role="status" aria-live="polite" hidden></p>
         </div>
       </section>
     </main>
@@ -167,6 +130,7 @@
       <div class="rest-controls">
         <button type="button" class="btn-timer-main" id="timerStartPauseBtn">Start 90s rest</button>
         <button type="button" class="btn-timer-reset" id="timerResetBtn" aria-label="Reset rest timer">Reset</button>
+        <button type="button" class="btn-timer-plus" id="timerPlus15Btn" aria-label="Add 15 seconds">+15s</button>
       </div>
     </aside>
   </div>

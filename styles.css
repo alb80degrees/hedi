@@ -70,7 +70,7 @@ button:focus-visible {
 
 /* Masthead */
 .masthead {
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 10px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;
   border-bottom: 1px solid var(--ink);
   background-color: var(--paper);
 }
@@ -80,7 +80,7 @@ button:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 44px;
+  min-height: 40px;
 }
 
 .brand-group {
@@ -91,7 +91,7 @@ button:focus-visible {
 
 .brand-mark {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.4rem;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -99,16 +99,16 @@ button:focus-visible {
 
 .today-stamp {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--graphite);
 }
 
 .btn-outline {
-  min-height: 44px;
-  padding: 0 14px;
+  min-height: 38px;
+  padding: 0 12px;
   border: 1px solid var(--ink);
-  border-radius: 2px;
-  font-size: 0.85rem;
+  border-radius: 0;
+  font-size: 0.82rem;
   font-weight: 600;
   background-color: var(--paper);
   display: inline-flex;
@@ -124,8 +124,8 @@ button:focus-visible {
 
 /* Weekly Consistency Strip */
 .week-strip {
-  margin-top: 8px;
-  padding-top: 8px;
+  margin-top: 6px;
+  padding-top: 6px;
   border-top: 1px solid var(--hairline);
   display: flex;
   align-items: center;
@@ -135,7 +135,7 @@ button:focus-visible {
 
 .week-label {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: var(--graphite);
   white-space: nowrap;
 }
@@ -147,15 +147,15 @@ button:focus-visible {
 }
 
 .session-pill {
-  min-height: 44px;
+  min-height: 36px;
   padding: 0 10px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   border: 1px solid var(--hairline);
-  border-radius: 2px;
+  border-radius: 0;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: var(--graphite);
   background-color: var(--paper);
   transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
@@ -184,13 +184,41 @@ button:focus-visible {
 .habits-bar {
   background-color: var(--surface);
   border-bottom: 1px solid var(--ink);
-  padding: 2px 16px;
+  padding: 0 16px;
+}
+
+.habits-summary-bar {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+
+.habits-summary-bar + .habits-expanded {
+  border-top: 1px solid var(--hairline);
+}
+
+.habits-summary-text {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.habits-summary-action {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--graphite);
 }
 
 .habit-row {
   display: flex;
   align-items: center;
-  min-height: 48px;
+  min-height: 42px;
 }
 
 .habit-row + .habit-row {
@@ -204,12 +232,12 @@ button:focus-visible {
 
 .habit-check-btn {
   flex: 1;
-  min-height: 48px;
+  min-height: 42px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   text-align: left;
-  padding: 6px 0;
+  padding: 4px 0;
 }
 
 .check-box {
@@ -262,13 +290,13 @@ button:focus-visible {
 }
 
 .meal-ref-toggle {
-  min-height: 44px;
-  min-width: 60px;
+  min-height: 34px;
+  min-width: 56px;
   padding: 0 10px;
   border: 1px solid var(--hairline);
   background-color: var(--paper);
-  border-radius: 2px;
-  font-size: 0.78rem;
+  border-radius: 0;
+  font-size: 0.76rem;
   font-weight: 600;
   color: var(--ink);
   flex-shrink: 0;
@@ -302,16 +330,16 @@ button:focus-visible {
   color: var(--graphite);
 }
 
-/* View Switcher */
+/* View Switcher & 2px Progress Bar */
 .view-switcher {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   border-bottom: 1px solid var(--ink);
   background-color: var(--paper);
 }
 
 .tab-btn {
-  min-height: 48px;
+  min-height: 44px;
   padding: 0 8px;
   font-size: 0.86rem;
   font-weight: 600;
@@ -347,9 +375,22 @@ button:focus-visible {
 .up-next-dot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
   background-color: var(--oxblood);
   flex-shrink: 0;
+}
+
+.workout-progress {
+  width: 100%;
+  height: 2px;
+  background-color: var(--hairline);
+  overflow: hidden;
+}
+
+.workout-progress-fill {
+  height: 100%;
+  width: 0%;
+  background-color: var(--ink);
+  transition: width 140ms ease;
 }
 
 /* Main Workout View */
@@ -359,7 +400,7 @@ button:focus-visible {
 }
 
 .workout-header {
-  padding: 18px 0 14px;
+  padding: 10px 0 9px;
   border-bottom: 1px solid var(--ink);
 }
 
@@ -372,7 +413,7 @@ button:focus-visible {
 
 .workout-title {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -380,11 +421,11 @@ button:focus-visible {
 
 .schedule-badge {
   font-family: var(--font-mono);
-  font-size: 0.74rem;
-  padding: 3px 8px;
+  font-size: 0.72rem;
+  padding: 2px 7px;
   border: 1px solid var(--oxblood);
   color: var(--oxblood);
-  border-radius: 2px;
+  border-radius: 0;
   white-space: nowrap;
 }
 
@@ -400,17 +441,17 @@ button:focus-visible {
 }
 
 .workout-subtitle {
-  margin: 4px 0 0;
-  font-size: 0.94rem;
+  margin: 2px 0 0;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--ink);
   max-width: 60ch;
 }
 
 .workout-schedule-note {
-  margin: 3px 0 0;
+  margin: 1px 0 0;
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   color: var(--graphite);
 }
 
@@ -422,23 +463,23 @@ button:focus-visible {
 }
 
 .exercise-row {
-  padding: 14px 0;
+  padding: 9px 0;
   border-bottom: 1px solid var(--hairline);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 .exercise-top {
   display: grid;
-  grid-template-columns: 26px 1fr;
+  grid-template-columns: 24px 1fr;
   gap: 6px;
   align-items: baseline;
 }
 
 .exercise-index {
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   color: var(--graphite);
 }
 
@@ -448,9 +489,9 @@ button:focus-visible {
 
 .exercise-name {
   margin: 0;
-  font-size: 0.98rem;
+  font-size: 0.93rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.25;
   max-width: 56ch;
 }
 
@@ -459,42 +500,78 @@ button:focus-visible {
 }
 
 .exercise-cue {
-  margin: 3px 0 0;
-  font-size: 0.84rem;
+  margin: 1px 0 0;
+  font-size: 0.79rem;
   color: var(--graphite);
-  line-height: 1.35;
+  line-height: 1.3;
   max-width: 58ch;
 }
 
 .exercise-bottom {
-  padding-left: 32px;
+  padding-left: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+}
+
+.exercise-meta-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .exercise-prescription {
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 500;
   color: var(--ink);
+  white-space: nowrap;
+}
+
+.load-input {
+  width: 100%;
+  max-width: 72px;
+  height: 30px;
+  padding: 0 5px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink);
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 0;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.load-input::placeholder {
+  color: var(--graphite);
+  opacity: 0.75;
+}
+
+.load-input:focus {
+  outline: none;
+  border-color: var(--ink);
+  background-color: var(--surface);
 }
 
 .set-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .set-btn {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 38px;
   border: 1px solid var(--ink);
-  border-radius: 2px;
+  border-radius: 0;
   background-color: var(--paper);
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 500;
   color: var(--ink);
   display: inline-flex;
@@ -514,20 +591,20 @@ button:focus-visible {
 
 /* Session Actions */
 .session-actions {
-  padding: 18px 0 24px;
+  padding: 16px 0 24px;
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .btn-primary {
-  flex: 1;
-  min-height: 48px;
+  width: 100%;
+  min-height: 46px;
   padding: 0 16px;
   background-color: var(--ink);
   color: var(--paper);
   border: 1px solid var(--ink);
-  border-radius: 2px;
+  border-radius: 0;
   font-size: 0.9rem;
   font-weight: 600;
   display: inline-flex;
@@ -536,82 +613,16 @@ button:focus-visible {
   transition: background-color 120ms ease, opacity 120ms ease;
 }
 
-.btn-primary.is-logged-state {
-  background-color: var(--oxblood);
-  border-color: var(--oxblood);
+.btn-primary:active {
+  opacity: 0.88;
 }
 
-.btn-ghost {
-  min-height: 48px;
-  padding: 0 14px;
-  border: 1px solid var(--hairline);
-  border-radius: 2px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--graphite);
-  background-color: var(--paper);
-}
-
-.btn-ghost:active {
-  border-color: var(--ink);
-  color: var(--ink);
-}
-
-/* Habits & Meals Full View */
-.detail-ledger {
-  display: flex;
-  flex-direction: column;
-}
-
-.detail-block {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.detail-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.detail-title {
+.session-confirm {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.mono-tag {
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   color: var(--oxblood);
-}
-
-.detail-copy {
-  margin: 6px 0 0;
-  font-size: 0.88rem;
-  color: var(--graphite);
-  max-width: 60ch;
-}
-
-.meal-table {
-  margin-top: 12px;
-  border-top: 1px solid var(--hairline);
-}
-
-.meal-table-row {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--hairline);
-  display: grid;
-  grid-template-columns: 74px 1fr;
-  gap: 10px;
-  font-size: 0.86rem;
-}
-
-.mono-label {
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  color: var(--graphite);
+  text-align: left;
 }
 
 /* Sticky Rest Timer Bar */
@@ -624,11 +635,12 @@ button:focus-visible {
   max-width: 480px;
   background-color: var(--paper);
   border-top: 1.5px solid var(--ink);
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 9px 16px;
+  padding-bottom: calc(9px + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   z-index: 20;
   transition: background-color 160ms ease, color 160ms ease;
 }
@@ -646,11 +658,11 @@ button:focus-visible {
 .rest-readout {
   display: flex;
   flex-direction: column;
-  min-width: 84px;
+  min-width: 72px;
 }
 
 .rest-label {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--graphite);
   line-height: 1.1;
 }
@@ -661,7 +673,7 @@ button:focus-visible {
 
 .rest-time {
   font-family: var(--font-mono);
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.25;
@@ -678,17 +690,17 @@ button:focus-visible {
 .rest-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .btn-timer-main {
-  min-height: 44px;
-  padding: 0 14px;
+  min-height: 40px;
+  padding: 0 12px;
   background-color: var(--ink);
   color: var(--paper);
   border: 1px solid var(--ink);
-  border-radius: 2px;
-  font-size: 0.85rem;
+  border-radius: 0;
+  font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -699,18 +711,26 @@ button:focus-visible {
   border-color: var(--paper);
 }
 
-.btn-timer-reset {
-  min-height: 44px;
-  padding: 0 12px;
+.btn-timer-reset,
+.btn-timer-plus {
+  min-height: 40px;
+  padding: 0 10px;
   border: 1px solid var(--hairline);
-  border-radius: 2px;
-  font-size: 0.82rem;
+  border-radius: 0;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--graphite);
   background-color: var(--paper);
+  white-space: nowrap;
 }
 
-.rest-bar.is-finished .btn-timer-reset {
+.btn-timer-plus {
+  font-family: var(--font-mono);
+  color: var(--ink);
+}
+
+.rest-bar.is-finished .btn-timer-reset,
+.rest-bar.is-finished .btn-timer-plus {
   border-color: rgba(246, 246, 244, 0.45);
   background-color: transparent;
   color: var(--paper);
@@ -754,10 +774,10 @@ button:focus-visible {
 }
 
 .btn-close {
-  min-height: 44px;
+  min-height: 40px;
   padding: 0 12px;
   border: 1px solid var(--hairline);
-  border-radius: 2px;
+  border-radius: 0;
   font-size: 0.84rem;
   font-weight: 600;
 }

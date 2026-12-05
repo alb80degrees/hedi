@@ -3,6 +3,7 @@
 
   const STORAGE_KEY = 'hedi_ledger_state_v1';
   const REST_DURATION_MS = 90 * 1000;
+  const PLUS_STEP_MS = 15 * 1000;
 
   const WORKOUTS = {
     A: {
@@ -107,6 +108,14 @@
     return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
   }
 
+  function formatShortDateFromKey(dateKey) {
+    if (!dateKey || typeof dateKey !== 'string') return '';
+    const parts = dateKey.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return '';
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+
   function getMondayStart(date = new Date()) {
     const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const day = d.getDay(); // 0 Sun .. 6 Sat
@@ -133,18 +142,10 @@
     });
   }
 
-  function computeRecommendedWorkout(completedSessions, date = new Date()) {
-    const day = date.getDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
-    // Sun (0), Mon (1), Tue (2) -> Workout A window; Wed (3) - Sat (6) -> Workout B window
-    const calendarNext = (day === 0 || day === 1 || day === 2) ? 'A' : 'B';
-
-    if (calendarNext === 'A' && completedSessions.A && !completedSessions.B) {
-      return 'B';
-    }
-    if (calendarNext === 'B' && completedSessions.B && !completedSessions.A) {
-      return 'A';
-    }
-    return calendarNext;
+  // Friday (5) and Saturday (6) -> Workout B; Sunday (0) through Thursday (4) -> Workout A
+  function getScheduledWorkout(date = new Date()) {
+    const day = date.getDay();
+    return (day === 5 || day === 6) ? 'B' : 'A';
   }
 
   function createEmptySets() {
@@ -155,6 +156,16 @@
       }
     }
     return sets;
+  }
+
+  function createEmptyLoads() {
+    const loads = {};
+    for (const workoutKey of ['A', 'B']) {
+      for (const ex of WORKOUTS[workoutKey].exercises) {
+        loads[ex.id] = '';
+      }
+    }
+    return loads;
   }
 
   function loadState() {
@@ -172,7 +183,7 @@
     const base = {
       weekKey: currentWeekKey,
       dateKey: todayKey,
-      activeView: null,
+      activeView: getScheduledWorkout(),
       mealDrawerOpen: false,
       daily: {
         posture: false,
@@ -182,7 +193,12 @@
         A: false,
         B: false
       },
+      completedDates: {
+        A: null,
+        B: null
+      },
       sets: createEmptySets(),
+      loads: createEmptyLoads(),
       timer: {
         status: 'idle', // 'idle' | 'running' | 'paused' | 'finished'
         endTime: null,
@@ -191,11 +207,16 @@
     };
 
     if (parsed && typeof parsed === 'object') {
-      // Preserve active view & meal drawer toggle
-      if (['A', 'B', 'habits'].includes(parsed.activeView)) {
-        base.activeView = parsed.activeView;
-      }
       base.mealDrawerOpen = Boolean(parsed.mealDrawerOpen);
+
+      // Progressive overload loads persist across sessions and weeks
+      if (parsed.loads && typeof parsed.loads === 'object') {
+        for (const key of Object.keys(base.loads)) {
+          if (typeof parsed.loads[key] === 'string') {
+            base.loads[key] = parsed.loads[key];
+          }
+        }
+      }
 
       // Daily habits reset cleanly at midnight when dateKey changes
       if (parsed.dateKey === todayKey && parsed.daily) {
@@ -203,11 +224,15 @@
         base.daily.nutrition = Boolean(parsed.daily.nutrition);
       }
 
-      // Weekly sessions and sets persist across the active Monday-Sunday week
+      // Weekly sessions, completion dates, and sets persist across the active Monday-Sunday week
       if (parsed.weekKey === currentWeekKey) {
         if (parsed.completedWorkouts) {
           base.completedWorkouts.A = Boolean(parsed.completedWorkouts.A);
           base.completedWorkouts.B = Boolean(parsed.completedWorkouts.B);
+        }
+        if (parsed.completedDates && typeof parsed.completedDates === 'object') {
+          base.completedDates.A = typeof parsed.completedDates.A === 'string' ? parsed.completedDates.A : null;
+          base.completedDates.B = typeof parsed.completedDates.B === 'string' ? parsed.completedDates.B : null;
         }
         if (parsed.sets) {
           for (const key of Object.keys(base.sets)) {
@@ -233,34 +258,35 @@
           }
         } else if (parsed.timer.status === 'paused' && typeof parsed.timer.remainingMs === 'number') {
           base.timer.status = 'paused';
-          base.timer.remainingMs = Math.max(1000, Math.min(REST_DURATION_MS, parsed.timer.remainingMs));
+          base.timer.remainingMs = Math.max(1000, parsed.timer.remainingMs);
+        } else if (parsed.timer.status === 'idle' && typeof parsed.timer.remainingMs === 'number') {
+          base.timer.remainingMs = Math.max(1000, parsed.timer.remainingMs);
         }
       }
-    }
-
-    if (!base.activeView) {
-      base.activeView = computeRecommendedWorkout(base.completedWorkouts);
     }
 
     return base;
   }
 
   let state = loadState();
+  let habitsManualExpand = false;
   let timerTickId = null;
   let audioCtx = null;
 
   function saveState() {
-    // Reconcile date rollover before saving
     const todayKey = getLocalDateKey();
     if (state.dateKey !== todayKey) {
       state.dateKey = todayKey;
       state.daily = { posture: false, nutrition: false };
+      habitsManualExpand = false;
     }
     const currentWeekKey = getWeekKey();
     if (state.weekKey !== currentWeekKey) {
       state.weekKey = currentWeekKey;
       state.completedWorkouts = { A: false, B: false };
+      state.completedDates = { A: null, B: null };
       state.sets = createEmptySets();
+      // state.loads intentionally preserved across weeks
     }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -275,30 +301,32 @@
     weekLabel: document.getElementById('weekLabel'),
     weekPillA: document.getElementById('weekPillA'),
     weekPillB: document.getElementById('weekPillB'),
+    habitsSummaryBtn: document.getElementById('habitsSummaryBtn'),
+    habitsSummaryAction: document.getElementById('habitsSummaryAction'),
+    habitsExpanded: document.getElementById('habitsExpanded'),
     postureToggle: document.getElementById('postureToggle'),
     nutritionToggle: document.getElementById('nutritionToggle'),
     mealRefBtn: document.getElementById('mealRefBtn'),
     quickMealDrawer: document.getElementById('quickMealDrawer'),
     tabA: document.getElementById('tabA'),
     tabB: document.getElementById('tabB'),
-    tabHabits: document.getElementById('tabHabits'),
     nextBadgeA: document.getElementById('nextBadgeA'),
     nextBadgeB: document.getElementById('nextBadgeB'),
-    workoutView: document.getElementById('workoutView'),
-    habitsView: document.getElementById('habitsView'),
+    workoutProgress: document.getElementById('workoutProgress'),
+    workoutProgressFill: document.getElementById('workoutProgressFill'),
     workoutTitle: document.getElementById('workoutTitle'),
     workoutStatusBadge: document.getElementById('workoutStatusBadge'),
     workoutSubtitle: document.getElementById('workoutSubtitle'),
     workoutScheduleNote: document.getElementById('workoutScheduleNote'),
     exerciseList: document.getElementById('exerciseList'),
-    logSessionBtn: document.getElementById('logSessionBtn'),
-    resetSetsBtn: document.getElementById('resetSetsBtn'),
-    consistencySummary: document.getElementById('consistencySummary'),
+    finishWorkoutBtn: document.getElementById('finishWorkoutBtn'),
+    sessionConfirm: document.getElementById('sessionConfirm'),
     restBar: document.getElementById('restBar'),
     restLabel: document.getElementById('restLabel'),
     restTime: document.getElementById('restTime'),
     timerStartPauseBtn: document.getElementById('timerStartPauseBtn'),
     timerResetBtn: document.getElementById('timerResetBtn'),
+    timerPlus15Btn: document.getElementById('timerPlus15Btn'),
     openRemindersBtn: document.getElementById('openRemindersBtn'),
     closeRemindersBtn: document.getElementById('closeRemindersBtn'),
     drawerBackdrop: document.getElementById('drawerBackdrop'),
@@ -325,7 +353,7 @@
       ensureAudioReady();
       if (audioCtx) {
         const now = audioCtx.currentTime;
-        const notes = [587.33, 880.0]; // D5 -> A5 crisp fifth interval
+        const notes = [587.33, 880.0];
         notes.forEach((freq, idx) => {
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
@@ -340,9 +368,7 @@
           osc.stop(now + idx * 0.16 + 0.3);
         });
       }
-    } catch (_) {
-      // Ignore audio errors if blocked
-    }
+    } catch (_) {}
 
     if ('vibrate' in navigator) {
       try {
@@ -427,6 +453,25 @@
     renderTimer();
   }
 
+  function addFifteenSeconds() {
+    if (state.timer.status === 'running' && state.timer.endTime) {
+      state.timer.endTime += PLUS_STEP_MS;
+      state.timer.remainingMs = Math.max(0, state.timer.endTime - Date.now());
+      saveState();
+      renderTimer();
+    } else if (state.timer.status === 'paused') {
+      state.timer.remainingMs += PLUS_STEP_MS;
+      saveState();
+      renderTimer();
+    } else if (state.timer.status === 'finished') {
+      startRestTimer(PLUS_STEP_MS);
+    } else {
+      state.timer.remainingMs = (state.timer.remainingMs || REST_DURATION_MS) + PLUS_STEP_MS;
+      saveState();
+      renderTimer();
+    }
+  }
+
   function tickRestTimer() {
     if (state.timer.status !== 'running' || !state.timer.endTime) {
       clearTimerInterval();
@@ -466,7 +511,7 @@
       el.timerStartPauseBtn.textContent = 'Start 90s rest';
     } else {
       el.restLabel.textContent = 'Rest timer';
-      el.restTime.textContent = formatMs(REST_DURATION_MS);
+      el.restTime.textContent = formatMs(remainingMs || REST_DURATION_MS);
       el.timerStartPauseBtn.textContent = 'Start 90s rest';
     }
   }
@@ -482,41 +527,53 @@
     el.weekPillB.classList.toggle('is-done', state.completedWorkouts.B);
     el.weekPillB.setAttribute('aria-pressed', String(state.completedWorkouts.B));
 
-    const loggedCount = Number(state.completedWorkouts.A) + Number(state.completedWorkouts.B);
-    el.consistencySummary.textContent = `${loggedCount} of 2 logged`;
-
     el.postureToggle.setAttribute('aria-checked', String(state.daily.posture));
     el.nutritionToggle.setAttribute('aria-checked', String(state.daily.nutrition));
 
     el.mealRefBtn.setAttribute('aria-expanded', String(state.mealDrawerOpen));
     el.quickMealDrawer.hidden = !state.mealDrawerOpen;
+
+    const bothDone = state.daily.posture && state.daily.nutrition;
+    if (bothDone) {
+      el.habitsSummaryBtn.hidden = false;
+      el.habitsSummaryBtn.setAttribute('aria-expanded', String(habitsManualExpand));
+      el.habitsSummaryAction.textContent = habitsManualExpand ? 'Collapse' : 'Expand';
+      el.habitsExpanded.hidden = !habitsManualExpand;
+    } else {
+      el.habitsSummaryBtn.hidden = true;
+      el.habitsExpanded.hidden = false;
+    }
   }
 
   function renderTabs() {
-    const recommended = computeRecommendedWorkout(state.completedWorkouts);
-    el.nextBadgeA.hidden = recommended !== 'A';
-    el.nextBadgeB.hidden = recommended !== 'B';
+    const scheduled = getScheduledWorkout();
+    el.nextBadgeA.hidden = scheduled !== 'A';
+    el.nextBadgeB.hidden = scheduled !== 'B';
 
-    const views = [
-      { btn: el.tabA, key: 'A' },
-      { btn: el.tabB, key: 'B' },
-      { btn: el.tabHabits, key: 'habits' }
-    ];
+    el.tabA.setAttribute('aria-selected', String(state.activeView === 'A'));
+    el.tabB.setAttribute('aria-selected', String(state.activeView === 'B'));
+  }
 
-    for (const item of views) {
-      item.btn.setAttribute('aria-selected', String(state.activeView === item.key));
-    }
+  function renderProgressBar() {
+    const workout = WORKOUTS[state.activeView];
+    let completedCount = 0;
+    const totalSets = workout.exercises.length * 3; // 15
 
-    const showingHabits = state.activeView === 'habits';
-    el.workoutView.hidden = showingHabits;
-    el.habitsView.hidden = !showingHabits;
+    workout.exercises.forEach((ex) => {
+      const setArr = state.sets[ex.id] || [false, false, false];
+      setArr.forEach((done) => {
+        if (done) completedCount += 1;
+      });
+    });
+
+    const pct = (completedCount / totalSets) * 100;
+    el.workoutProgress.setAttribute('aria-valuenow', String(completedCount));
+    el.workoutProgressFill.style.width = `${pct}%`;
   }
 
   function renderWorkoutPanel() {
-    if (state.activeView === 'habits') return;
-
     const workout = WORKOUTS[state.activeView];
-    const recommended = computeRecommendedWorkout(state.completedWorkouts);
+    const scheduled = getScheduledWorkout();
     const isLogged = state.completedWorkouts[workout.id];
 
     el.workoutTitle.textContent = workout.title;
@@ -527,10 +584,10 @@
     if (isLogged) {
       el.workoutStatusBadge.textContent = 'Logged this week';
       el.workoutStatusBadge.classList.add('is-logged');
-    } else if (recommended === workout.id) {
+    } else if (scheduled === workout.id) {
       el.workoutStatusBadge.textContent = 'Up next';
     } else {
-      el.workoutStatusBadge.textContent = `${workout.primaryDay}`;
+      el.workoutStatusBadge.textContent = workout.primaryDay;
       el.workoutStatusBadge.classList.add('is-standby');
     }
 
@@ -569,9 +626,35 @@
       const bottom = document.createElement('div');
       bottom.className = 'exercise-bottom';
 
+      const metaLeft = document.createElement('div');
+      metaLeft.className = 'exercise-meta-left';
+
       const prescSpan = document.createElement('span');
       prescSpan.className = 'exercise-prescription';
       prescSpan.textContent = exercise.prescription;
+
+      const loadInput = document.createElement('input');
+      loadInput.type = 'text';
+      loadInput.className = 'load-input';
+      loadInput.placeholder = 'Load';
+      loadInput.maxLength = 12;
+      loadInput.autocomplete = 'off';
+      loadInput.spellcheck = false;
+      loadInput.setAttribute('aria-label', `${exercise.name} load`);
+      loadInput.value = state.loads[exercise.id] || '';
+
+      loadInput.addEventListener('input', () => {
+        state.loads[exercise.id] = loadInput.value;
+        saveState();
+      });
+      loadInput.addEventListener('blur', () => {
+        state.loads[exercise.id] = loadInput.value.trim();
+        loadInput.value = state.loads[exercise.id];
+        saveState();
+      });
+
+      metaLeft.appendChild(prescSpan);
+      metaLeft.appendChild(loadInput);
 
       const setGroup = document.createElement('div');
       setGroup.className = 'set-group';
@@ -589,7 +672,7 @@
         setGroup.appendChild(btn);
       });
 
-      bottom.appendChild(prescSpan);
+      bottom.appendChild(metaLeft);
       bottom.appendChild(setGroup);
 
       li.appendChild(top);
@@ -597,13 +680,18 @@
       el.exerciseList.appendChild(li);
     });
 
-    if (isLogged) {
-      el.logSessionBtn.textContent = `${workout.title} logged (undo)`;
-      el.logSessionBtn.classList.add('is-logged-state');
+    el.finishWorkoutBtn.textContent = `Finish ${workout.title}`;
+
+    const loggedDateKey = state.completedDates[workout.id];
+    if (isLogged && loggedDateKey) {
+      el.sessionConfirm.textContent = `Logged for ${formatShortDateFromKey(loggedDateKey)}`;
+      el.sessionConfirm.hidden = false;
     } else {
-      el.logSessionBtn.textContent = `Log ${workout.title} session`;
-      el.logSessionBtn.classList.remove('is-logged-state');
+      el.sessionConfirm.textContent = '';
+      el.sessionConfirm.hidden = true;
     }
+
+    renderProgressBar();
   }
 
   function renderNotificationStatus() {
@@ -641,22 +729,29 @@
     const nextVal = !current;
     state.sets[exerciseId][setIdx] = nextVal;
 
-    // Auto-start 90s rest timer right when checking a set complete
+    // Auto-start (or reset & start) 90s rest timer only when marking a set complete
     if (nextVal) {
       startRestTimer(REST_DURATION_MS);
     }
 
-    // Check if every set in this workout is now complete -> auto-mark session logged
-    const allWorkoutDone = WORKOUTS[workoutId].exercises.every((ex) =>
-      state.sets[ex.id].every(Boolean)
-    );
-    if (allWorkoutDone) {
-      state.completedWorkouts[workoutId] = true;
-    }
+    saveState();
+    renderWorkoutPanel();
+  }
+
+  function finishActiveWorkout() {
+    const id = state.activeView;
+    const workout = WORKOUTS[id];
+    if (!workout) return;
+
+    state.completedWorkouts[id] = true;
+    state.completedDates[id] = getLocalDateKey();
+
+    workout.exercises.forEach((ex) => {
+      state.sets[ex.id] = [false, false, false];
+    });
 
     saveState();
     renderHeaderAndHabits();
-    renderTabs();
     renderWorkoutPanel();
   }
 
@@ -684,7 +779,6 @@
   }
 
   function getNextWeekdayDate(targetDayIndex, fromDate = new Date()) {
-    // targetDayIndex: 1 = Monday, 5 = Friday
     const result = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate());
     const current = result.getDay();
     const delta = (targetDayIndex - current + 7) % 7;
@@ -771,14 +865,25 @@
   }
 
   // Event Listeners
+  el.habitsSummaryBtn.addEventListener('click', () => {
+    habitsManualExpand = !habitsManualExpand;
+    renderHeaderAndHabits();
+  });
+
   el.postureToggle.addEventListener('click', () => {
     state.daily.posture = !state.daily.posture;
+    if (state.daily.posture && state.daily.nutrition) {
+      habitsManualExpand = false;
+    }
     saveState();
     renderHeaderAndHabits();
   });
 
   el.nutritionToggle.addEventListener('click', () => {
     state.daily.nutrition = !state.daily.nutrition;
+    if (state.daily.posture && state.daily.nutrition) {
+      habitsManualExpand = false;
+    }
     saveState();
     renderHeaderAndHabits();
   });
@@ -790,45 +895,32 @@
   });
 
   el.weekPillA.addEventListener('click', () => {
-    state.completedWorkouts.A = !state.completedWorkouts.A;
+    const next = !state.completedWorkouts.A;
+    state.completedWorkouts.A = next;
+    state.completedDates.A = next ? (state.completedDates.A || getLocalDateKey()) : null;
     saveState();
     renderAll();
   });
 
   el.weekPillB.addEventListener('click', () => {
-    state.completedWorkouts.B = !state.completedWorkouts.B;
+    const next = !state.completedWorkouts.B;
+    state.completedWorkouts.B = next;
+    state.completedDates.B = next ? (state.completedDates.B || getLocalDateKey()) : null;
     saveState();
     renderAll();
   });
 
-  [el.tabA, el.tabB, el.tabHabits].forEach((tabBtn) => {
+  [el.tabA, el.tabB].forEach((tabBtn) => {
     tabBtn.addEventListener('click', () => {
       const targetView = tabBtn.getAttribute('data-view');
       if (!targetView || state.activeView === targetView) return;
       state.activeView = targetView;
-      saveState();
       renderTabs();
       renderWorkoutPanel();
     });
   });
 
-  el.logSessionBtn.addEventListener('click', () => {
-    if (state.activeView !== 'A' && state.activeView !== 'B') return;
-    const id = state.activeView;
-    state.completedWorkouts[id] = !state.completedWorkouts[id];
-    saveState();
-    renderAll();
-  });
-
-  el.resetSetsBtn.addEventListener('click', () => {
-    if (state.activeView !== 'A' && state.activeView !== 'B') return;
-    const workout = WORKOUTS[state.activeView];
-    workout.exercises.forEach((ex) => {
-      state.sets[ex.id] = [false, false, false];
-    });
-    saveState();
-    renderWorkoutPanel();
-  });
+  el.finishWorkoutBtn.addEventListener('click', finishActiveWorkout);
 
   el.timerStartPauseBtn.addEventListener('click', () => {
     if (state.timer.status === 'running') {
@@ -836,12 +928,16 @@
     } else if (state.timer.status === 'paused') {
       startRestTimer(state.timer.remainingMs);
     } else {
-      startRestTimer(REST_DURATION_MS);
+      startRestTimer(state.timer.remainingMs || REST_DURATION_MS);
     }
   });
 
   el.timerResetBtn.addEventListener('click', () => {
     resetRestTimer();
+  });
+
+  el.timerPlus15Btn.addEventListener('click', () => {
+    addFifteenSeconds();
   });
 
   function openDrawer() {
@@ -890,6 +986,7 @@
       if (state.dateKey !== todayKey) {
         state.dateKey = todayKey;
         state.daily = { posture: false, nutrition: false };
+        habitsManualExpand = false;
         saveState();
       }
       if (state.timer.status === 'running') {
