@@ -67,10 +67,14 @@
       <ol class="exercise-list" id="exerciseList"></ol>
 
       <div class="session-actions">
-        <pre class="ascii-stamp" id="asciiStamp" aria-hidden="true" hidden></pre>
         <button type="button" class="btn-primary btn-full" id="finishWorkoutBtn">Finish Workout A</button>
         <p class="session-confirm" id="sessionConfirm" role="status" aria-live="polite" hidden></p>
       </div>
+
+      <section class="ascii-stage-wrap" id="asciiStageWrap" aria-label="Atelier movement figure">
+        <pre class="ascii-stage-pre" id="asciiStagePre" aria-hidden="true"></pre>
+        <p class="ascii-stage-caption" id="asciiStageCaption" aria-live="off">ready when you are.</p>
+      </section>
     </main>
 
     <aside class="rest-bar" id="restBar" aria-label="90-second rest timer">
@@ -158,6 +162,7 @@
     </div>
   </aside>
 
+  <script src="./ascii-stage.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

@@ -282,6 +282,7 @@
 
   let state = loadState();
   const expandedCues = new Set();
+  let lastOpenedCueId = null;
   let proteinPopoverOpen = false;
   let timerTickId = null;
   let spinnerIntervalId = null;
@@ -289,7 +290,6 @@
   let readyFlashTimeoutId = null;
   let readyFlashActive = false;
   let proteinMeterTimers = [];
-  let stampTimerIds = [];
   const setMorphTimers = new WeakMap();
   let audioCtx = null;
 
@@ -341,9 +341,10 @@
     workoutProgress: document.getElementById('workoutProgress'),
     workoutProgressFill: document.getElementById('workoutProgressFill'),
     exerciseList: document.getElementById('exerciseList'),
-    asciiStamp: document.getElementById('asciiStamp'),
     finishWorkoutBtn: document.getElementById('finishWorkoutBtn'),
     sessionConfirm: document.getElementById('sessionConfirm'),
+    asciiStagePre: document.getElementById('asciiStagePre'),
+    asciiStageCaption: document.getElementById('asciiStageCaption'),
     restBar: document.getElementById('restBar'),
     restSpinner: document.getElementById('restSpinner'),
     restPrefix: document.getElementById('restPrefix'),
@@ -489,52 +490,60 @@
     );
   }
 
-  function clearStampTimers() {
-    stampTimerIds.forEach(clearTimeout);
-    stampTimerIds = [];
-    el.asciiStamp.hidden = true;
-    el.asciiStamp.textContent = '';
+  // Interactive ASCII Stage Controller
+  const stage = window.HediAsciiStage
+    ? window.HediAsciiStage.create({
+        preEl: el.asciiStagePre,
+        captionEl: el.asciiStageCaption,
+        isReducedMotion: prefersReducedMotion
+      })
+    : {
+        play: () => {},
+        updateRest: () => {},
+        setPaused: () => {},
+        getScene: () => 'idle',
+        hasActiveTimers: () => false,
+        stop: () => {}
+      };
+
+  function getOpenCueInActiveWorkout() {
+    const workout = WORKOUTS[state.activeView];
+    if (!workout) return null;
+    if (lastOpenedCueId && expandedCues.has(lastOpenedCueId)) {
+      const belongs = workout.exercises.some((ex) => ex.id === lastOpenedCueId);
+      if (belongs) return lastOpenedCueId;
+    }
+    const found = workout.exercises.find((ex) => expandedCues.has(ex.id));
+    return found ? found.id : null;
   }
 
-  function playCompletionStamp(dateKey, workout) {
-    clearStampTimers();
-    const shortDate = formatShortDateFromKey(dateKey);
-
-    if (prefersReducedMotion()) {
-      renderSessionConfirm(workout);
+  function syncBaselineStage() {
+    if (proteinPopoverOpen) {
+      stage.play('protein', { grams: state.daily.proteinGrams || 0 });
       return;
     }
-
-    const inner = ` [ SESSION LOGGED // ${shortDate.toUpperCase()} ] `;
-    const rule = '─'.repeat(inner.length);
-    const line1 = `┌${rule}┐`;
-    const line2 = `│${inner}│`;
-    const line3 = `└${rule}┘`;
-    const totalCols = line1.length;
-
-    el.sessionConfirm.hidden = true;
-    el.asciiStamp.hidden = false;
-    el.asciiStamp.textContent = '';
-
-    const steps = 10;
-    const stepMs = 40;
-    for (let step = 1; step <= steps; step += 1) {
-      const cols = Math.ceil((step / steps) * totalCols);
-      const tid = setTimeout(() => {
-        el.asciiStamp.textContent = [
-          line1.slice(0, cols),
-          line2.slice(0, cols),
-          line3.slice(0, cols)
-        ].join('\n');
-      }, (step - 1) * stepMs);
-      stampTimerIds.push(tid);
+    if (state.timer.status === 'running') {
+      stage.play('rest', {
+        remainingMs: state.timer.remainingMs,
+        totalMs: REST_DURATION_MS
+      });
+      return;
     }
-
-    const settleTid = setTimeout(() => {
-      clearStampTimers();
-      renderSessionConfirm(WORKOUTS[state.activeView]);
-    }, 2000);
-    stampTimerIds.push(settleTid);
+    if (state.timer.status === 'paused') {
+      stage.play('rest_paused', {
+        remainingMs: state.timer.remainingMs,
+        totalMs: REST_DURATION_MS
+      });
+      return;
+    }
+    const openCueId = getOpenCueInActiveWorkout();
+    if (openCueId) {
+      stage.play(openCueId);
+      return;
+    }
+    stage.play('idle', {
+      isDoneToday: Boolean(state.completedWorkouts[state.activeView])
+    });
   }
 
   // Rest Timer Controls
@@ -552,7 +561,7 @@
     }
   }
 
-  function startRestTimer(durationMs = REST_DURATION_MS) {
+  function startRestTimer(durationMs = REST_DURATION_MS, opts = {}) {
     ensureAudioReady();
     clearTimerInterval();
     clearReadyFlash();
@@ -562,6 +571,12 @@
     saveState();
     startSpinner();
     renderTimer();
+    if (!opts.deferStage) {
+      stage.play('rest', {
+        remainingMs: durationMs,
+        totalMs: Math.max(REST_DURATION_MS, durationMs)
+      });
+    }
     timerTickId = setInterval(tickRestTimer, 200);
   }
 
@@ -576,6 +591,7 @@
     state.timer.endTime = null;
     saveState();
     renderTimer();
+    syncBaselineStage();
   }
 
   function resetRestTimer() {
@@ -587,6 +603,7 @@
     state.timer.endTime = null;
     saveState();
     renderTimer();
+    syncBaselineStage();
   }
 
   function addFifteenSeconds() {
@@ -595,10 +612,12 @@
       state.timer.remainingMs = Math.max(0, state.timer.endTime - Date.now());
       saveState();
       renderTimer();
+      stage.updateRest(state.timer.remainingMs, Math.max(REST_DURATION_MS, state.timer.remainingMs));
     } else if (state.timer.status === 'paused') {
       state.timer.remainingMs += PLUS_STEP_MS;
       saveState();
       renderTimer();
+      stage.updateRest(state.timer.remainingMs, Math.max(REST_DURATION_MS, state.timer.remainingMs));
     } else if (state.timer.status === 'finished') {
       startRestTimer(PLUS_STEP_MS);
     } else {
@@ -633,11 +652,16 @@
         renderTimer();
       }
 
+      stage.play('rest_ready', {
+        durationMs: 2200,
+        onComplete: () => syncBaselineStage()
+      });
       playCompletionChime();
       return;
     }
     state.timer.remainingMs = remaining;
     el.restTime.textContent = formatMs(remaining);
+    stage.updateRest(remaining, Math.max(REST_DURATION_MS, remaining));
   }
 
   function renderTimer() {
@@ -731,7 +755,7 @@
   function renderSessionConfirm(workout) {
     const isLogged = state.completedWorkouts[workout.id];
     const loggedDateKey = state.completedDates[workout.id];
-    if (isLogged && loggedDateKey && el.asciiStamp.hidden) {
+    if (isLogged && loggedDateKey) {
       el.sessionConfirm.textContent = `Logged for ${formatShortDateFromKey(loggedDateKey)}`;
       el.sessionConfirm.hidden = false;
     } else {
@@ -788,14 +812,33 @@
       loadInput.setAttribute('aria-label', `${exercise.name} load`);
       loadInput.value = state.loads[exercise.id] || '';
 
+      let editedLoad = false;
+      loadInput.addEventListener('focus', () => {
+        editedLoad = false;
+        const val = loadInput.value.trim().toLowerCase();
+        stage.play('load', {
+          caption: val ? `load: ${val}.` : 'set working load.'
+        });
+      });
       loadInput.addEventListener('input', () => {
+        editedLoad = true;
         state.loads[exercise.id] = loadInput.value;
         saveState();
+        stage.play('load', { caption: 'load updated.' });
       });
       loadInput.addEventListener('blur', () => {
         state.loads[exercise.id] = loadInput.value.trim();
         loadInput.value = state.loads[exercise.id];
         saveState();
+        if (editedLoad) {
+          stage.play('load', {
+            caption: 'load updated.',
+            durationMs: 900,
+            onComplete: () => syncBaselineStage()
+          });
+        } else {
+          syncBaselineStage();
+        }
       });
 
       const setGroup = document.createElement('div');
@@ -836,8 +879,15 @@
 
       nameBtn.addEventListener('click', () => {
         const nextOpen = !expandedCues.has(exercise.id);
-        if (nextOpen) expandedCues.add(exercise.id);
-        else expandedCues.delete(exercise.id);
+        if (nextOpen) {
+          expandedCues.add(exercise.id);
+          lastOpenedCueId = exercise.id;
+          stage.play(exercise.id);
+        } else {
+          expandedCues.delete(exercise.id);
+          if (lastOpenedCueId === exercise.id) lastOpenedCueId = null;
+          syncBaselineStage();
+        }
         li.classList.toggle('is-cue-open', nextOpen);
         nameBtn.setAttribute('aria-expanded', String(nextOpen));
         cueDrawer.setAttribute('aria-hidden', String(!nextOpen));
@@ -935,7 +985,11 @@
     rowEl.classList.toggle('all-sets-done', state.sets[exerciseId].every(Boolean));
 
     if (nextVal) {
-      startRestTimer(REST_DURATION_MS);
+      startRestTimer(REST_DURATION_MS, { deferStage: true });
+      stage.play(exerciseId, {
+        reps: 2,
+        onComplete: () => syncBaselineStage()
+      });
 
       if (prefersReducedMotion()) {
         btn.textContent = String(setIdx + 1);
@@ -978,7 +1032,10 @@
     renderTabs();
     renderWorkoutPanel();
     renderMenuDrawer();
-    playCompletionStamp(loggedKey, workout);
+    stage.play('finish', {
+      dateLabel: formatShortDateFromKey(loggedKey).toLowerCase(),
+      onComplete: () => syncBaselineStage()
+    });
   }
 
   function adjustProtein(delta) {
@@ -996,6 +1053,7 @@
     }
     saveState();
     renderDailyStrip();
+    stage.play('protein', { grams: nextGrams });
   }
 
   // ICS Calendar Generation (RFC 5545 compliant, recurring RRULE + VALARM)
@@ -1145,11 +1203,24 @@
     state.daily.posture = !state.daily.posture;
     saveState();
     renderDailyStrip();
+    if (state.daily.posture) {
+      stage.play('posture', {
+        durationMs: 3000,
+        onComplete: () => syncBaselineStage()
+      });
+    } else {
+      syncBaselineStage();
+    }
   });
 
   el.proteinToggle.addEventListener('click', () => {
     proteinPopoverOpen = !proteinPopoverOpen;
     renderDailyStrip();
+    if (proteinPopoverOpen) {
+      stage.play('protein', { grams: state.daily.proteinGrams || 0 });
+    } else {
+      syncBaselineStage();
+    }
   });
 
   Array.from(el.proteinPopover.querySelectorAll('[data-protein-delta]')).forEach((chip) => {
@@ -1167,6 +1238,7 @@
     if (t && typeof t.closest === 'function' && !t.closest('.daily-strip-wrap')) {
       proteinPopoverOpen = false;
       renderDailyStrip();
+      syncBaselineStage();
     }
   });
 
@@ -1174,10 +1246,13 @@
     tabBtn.addEventListener('click', () => {
       const targetView = tabBtn.getAttribute('data-view');
       if (!targetView || state.activeView === targetView) return;
-      clearStampTimers();
       state.activeView = targetView;
       renderTabs();
       renderWorkoutPanel();
+      stage.play('tab_switch', {
+        workoutId: targetView,
+        onComplete: () => syncBaselineStage()
+      });
     });
   });
 
@@ -1229,6 +1304,7 @@
       } else if (proteinPopoverOpen) {
         proteinPopoverOpen = false;
         renderDailyStrip();
+        syncBaselineStage();
       }
     }
   });
@@ -1250,21 +1326,21 @@
   });
 
   el.overrideBtnA.addEventListener('click', () => {
-    clearStampTimers();
     const next = !state.completedWorkouts.A;
     state.completedWorkouts.A = next;
     state.completedDates.A = next ? (state.completedDates.A || getLocalDateKey()) : null;
     saveState();
     renderAll();
+    syncBaselineStage();
   });
 
   el.overrideBtnB.addEventListener('click', () => {
-    clearStampTimers();
     const next = !state.completedWorkouts.B;
     state.completedWorkouts.B = next;
     state.completedDates.B = next ? (state.completedDates.B || getLocalDateKey()) : null;
     saveState();
     renderAll();
+    syncBaselineStage();
   });
 
   el.enableNotifBtn.addEventListener('click', async () => {
@@ -1299,7 +1375,7 @@
     }
   });
 
-  // Reconcile timer & midnight rollover whenever user returns to the app
+  // Reconcile timer & midnight rollover whenever user returns to the app; pause stage loop when hidden
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       if (reconcileDateAndWeek()) {
@@ -1309,6 +1385,10 @@
         tickRestTimer();
       }
       renderAll();
+      stage.setPaused(false);
+      syncBaselineStage();
+    } else {
+      stage.setPaused(true);
     }
   });
 
@@ -1319,11 +1399,14 @@
       if (mq.matches) {
         stopSpinner();
         clearReadyFlash();
-        clearStampTimers();
         clearProteinMeterAnim();
         renderAll();
-      } else if (state.timer.status === 'running') {
-        startSpinner();
+        syncBaselineStage();
+      } else {
+        if (state.timer.status === 'running') {
+          startSpinner();
+        }
+        syncBaselineStage();
       }
     };
     if (mq.addEventListener) {
@@ -1337,6 +1420,7 @@
     startSpinner();
     timerTickId = setInterval(tickRestTimer, 200);
   }
+  syncBaselineStage();
 
   // Register Service Worker using relative path for GitHub Pages subpath compatibility
   if ('serviceWorker' in navigator) {

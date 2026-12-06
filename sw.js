@@ -1,8 +1,9 @@
-const CACHE_NAME = 'hedi-v5';
+const CACHE_NAME = 'hedi-v8';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './ascii-stage.js',
   './app.js',
   './manifest.json',
   './favicon.svg',
@@ -19,6 +20,7 @@ function isNetworkFirstRequest(request, url) {
     p.endsWith('/') ||
     p.endsWith('/index.html') ||
     p.endsWith('/styles.css') ||
+    p.endsWith('/ascii-stage.js') ||
     p.endsWith('/app.js')
   );
 }
