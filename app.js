@@ -1,16 +1,17 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'hedi_ledger_state_v1';
+  const STORAGE_KEY = 'hedi_pocket_terminal_v1';
+  const LEGACY_STORAGE_KEY = 'hedi_ledger_state_v1';
   const REST_DURATION_MS = 90 * 1000;
   const PLUS_STEP_MS = 15 * 1000;
   const PROTEIN_GOAL_GRAMS = 100;
   const PROTEIN_COMPLETE_MIN = 90;
-  const BRAILLE_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
   const WORKOUTS = {
     A: {
       id: 'A',
+      tabLabel: 'Workout A Mon',
       title: 'Workout A',
       subtitle: 'Shoulders, Upper Back & Lower Abs',
       primaryDay: 'Monday',
@@ -19,43 +20,44 @@
       exercises: [
         {
           id: 'a1',
-          name: 'Feet-Elevated or Weighted Pushups',
+          name: 'Feet-Elevated / Weighted Pushups',
           prescription: '3×8–12',
-          cue: 'Chest to floor, slow 2–3s descent',
+          cue: 'chest to floor; slow 3s descent',
           sets: 3
         },
         {
           id: 'a2',
           name: 'Dumbbell Bent-Over Rows',
           prescription: '3×10–12',
-          cue: 'Pull elbows to hips, flat back',
+          cue: 'pull elbows to hips; flat back',
           sets: 3
         },
         {
           id: 'a3',
           name: 'Dumbbell Lateral Raises',
           prescription: '3×12–15',
-          cue: 'Lead with elbows, no swinging',
+          cue: 'lead with elbows; no swinging',
           sets: 3
         },
         {
           id: 'a4',
           name: 'Goblet Squats',
           prescription: '3×10–12',
-          cue: 'Chest upright, break parallel',
+          cue: 'chest upright; break parallel',
           sets: 3
         },
         {
           id: 'a5',
           name: 'Pelvis-Curl Lying Leg Raises',
           prescription: '3×10–15',
-          cue: 'Curl tailbone off the floor at the top',
+          cue: 'curl tailbone off floor at top',
           sets: 3
         }
       ]
     },
     B: {
       id: 'B',
+      tabLabel: 'Workout B Fri',
       title: 'Workout B',
       subtitle: 'Posture, Arms & Weighted Abs',
       primaryDay: 'Friday',
@@ -66,35 +68,35 @@
           id: 'b1',
           name: 'Dumbbell Overhead Press',
           prescription: '3×8–10',
-          cue: 'Full lockout overhead, ribs down',
+          cue: 'full lockout overhead; ribs down',
           sets: 3
         },
         {
           id: 'b2',
           name: 'Single-Arm Dumbbell Row',
           prescription: '3×10–12 / side',
-          cue: 'Pause at top, full stretch down',
+          cue: 'pause at top; full stretch down',
           sets: 3
         },
         {
           id: 'b3',
           name: 'Rear Delt Flyes (Light DBs)',
           prescription: '3×15',
-          cue: 'Fixes forward shoulder roll',
+          cue: 'open wide; set shoulders back',
           sets: 3
         },
         {
           id: 'b4',
           name: 'Dumbbell Romanian Deadlift (RDL)',
           prescription: '3×10–12',
-          cue: 'Hinge hips back, soft knees',
+          cue: 'hinge hips back; soft knees',
           sets: 3
         },
         {
           id: 'b5',
           name: 'Weighted Crunches',
           prescription: '3×10–15',
-          cue: 'Dumbbell on chest, curl ribs to hips',
+          cue: 'dumbbell on chest; curl ribs to hips',
           sets: 3
         }
       ]
@@ -116,17 +118,9 @@
     return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
   }
 
-  function formatShortDateFromKey(dateKey) {
-    if (!dateKey || typeof dateKey !== 'string') return '';
-    const parts = dateKey.split('-').map(Number);
-    if (parts.length !== 3 || parts.some(Number.isNaN)) return '';
-    const d = new Date(parts[0], parts[1] - 1, parts[2]);
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  }
-
   function getMondayStart(date = new Date()) {
     const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    const day = d.getDay(); // 0 Sun .. 6 Sat
+    const day = d.getDay();
     const diffToMonday = day === 0 ? -6 : 1 - day;
     d.setDate(d.getDate() + diffToMonday);
     return d;
@@ -136,13 +130,6 @@
     return getLocalDateKey(getMondayStart(date));
   }
 
-  function formatWeekLabel(date = new Date()) {
-    const monday = getMondayStart(date);
-    const month = monday.toLocaleDateString('en-US', { month: 'short' });
-    return `Week of ${month} ${monday.getDate()}`;
-  }
-
-  // Friday (5) and Saturday (6) -> Workout B; Sunday (0) through Thursday (4) -> Workout A
   function getScheduledWorkout(date = new Date()) {
     const day = date.getDay();
     return (day === 5 || day === 6) ? 'B' : 'A';
@@ -150,8 +137,8 @@
 
   function createEmptySets() {
     const sets = {};
-    for (const workoutKey of ['A', 'B']) {
-      for (const ex of WORKOUTS[workoutKey].exercises) {
+    for (const key of ['A', 'B']) {
+      for (const ex of WORKOUTS[key].exercises) {
         sets[ex.id] = [false, false, false];
       }
     }
@@ -160,30 +147,19 @@
 
   function createEmptyLoads() {
     const loads = {};
-    for (const workoutKey of ['A', 'B']) {
-      for (const ex of WORKOUTS[workoutKey].exercises) {
+    for (const key of ['A', 'B']) {
+      for (const ex of WORKOUTS[key].exercises) {
         loads[ex.id] = '';
       }
     }
     return loads;
   }
 
-  function loadState() {
-    const todayKey = getLocalDateKey();
-    const currentWeekKey = getWeekKey();
-    let parsed = null;
-
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) parsed = JSON.parse(raw);
-    } catch (_) {
-      parsed = null;
-    }
-
-    const base = {
-      weekKey: currentWeekKey,
-      dateKey: todayKey,
-      activeView: getScheduledWorkout(),
+  function createDefaultState() {
+    return {
+      weekKey: getWeekKey(),
+      dateKey: getLocalDateKey(),
+      activeTab: getScheduledWorkout(),
       daily: {
         posture: false,
         proteinGrams: 0,
@@ -193,12 +169,14 @@
         A: false,
         B: false
       },
-      completedDates: {
+      lastLoggedBanner: {
         A: null,
         B: null
       },
       sets: createEmptySets(),
       loads: createEmptyLoads(),
+      prevLoads: createEmptyLoads(),
+      history: [],
       weights: {},
       timer: {
         status: 'idle', // 'idle' | 'running' | 'paused' | 'finished'
@@ -206,9 +184,38 @@
         remainingMs: REST_DURATION_MS
       }
     };
+  }
+
+  function loadState() {
+    const todayKey = getLocalDateKey();
+    const currentWeekKey = getWeekKey();
+    let parsed = null;
+
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (raw) parsed = JSON.parse(raw);
+    } catch (_) {
+      parsed = null;
+    }
+
+    const base = createDefaultState();
 
     if (parsed && typeof parsed === 'object') {
-      // Progressive overload loads persist across sessions and weeks
+      if (parsed.activeTab === 'A' || parsed.activeTab === 'B') {
+        base.activeTab = parsed.activeTab;
+      } else if (parsed.activeView === 'A' || parsed.activeView === 'B') {
+        base.activeTab = parsed.activeView;
+      }
+
+      // Persist sets continuously across midnight unless finalized
+      if (parsed.sets && typeof parsed.sets === 'object') {
+        for (const key of Object.keys(base.sets)) {
+          if (Array.isArray(parsed.sets[key]) && parsed.sets[key].length === 3) {
+            base.sets[key] = parsed.sets[key].map(Boolean);
+          }
+        }
+      }
+
       if (parsed.loads && typeof parsed.loads === 'object') {
         for (const key of Object.keys(base.loads)) {
           if (typeof parsed.loads[key] === 'string') {
@@ -217,7 +224,20 @@
         }
       }
 
-      // Weekly weight history persists across weeks
+      if (parsed.prevLoads && typeof parsed.prevLoads === 'object') {
+        for (const key of Object.keys(base.prevLoads)) {
+          if (typeof parsed.prevLoads[key] === 'string') {
+            base.prevLoads[key] = parsed.prevLoads[key];
+          }
+        }
+      }
+
+      if (Array.isArray(parsed.history)) {
+        base.history = parsed.history.filter(
+          (entry) => entry && typeof entry === 'object' && typeof entry.date === 'string' && (entry.workout === 'A' || entry.workout === 'B')
+        );
+      }
+
       if (parsed.weights && typeof parsed.weights === 'object') {
         for (const [wk, val] of Object.entries(parsed.weights)) {
           if (/^\d{4}-\d{2}-\d{2}$/.test(wk) && typeof val === 'number' && Number.isFinite(val)) {
@@ -226,36 +246,28 @@
         }
       }
 
-      // Daily posture & protein reset cleanly at midnight when dateKey changes
+      // Daily Posture and Protein reset at midnight
       if (parsed.dateKey === todayKey && parsed.daily) {
         base.daily.posture = Boolean(parsed.daily.posture);
         const grams = typeof parsed.daily.proteinGrams === 'number' && Number.isFinite(parsed.daily.proteinGrams)
           ? Math.max(0, Math.round(parsed.daily.proteinGrams))
-          : (parsed.daily.nutrition ? PROTEIN_GOAL_GRAMS : 0);
+          : 0;
         base.daily.proteinGrams = grams;
         base.daily.nutrition = grams >= PROTEIN_COMPLETE_MIN;
       }
 
-      // Weekly sessions, completion dates, and sets persist across the active Monday-Sunday week
+      // Weekly completion flags belong to the active week
       if (parsed.weekKey === currentWeekKey) {
         if (parsed.completedWorkouts) {
           base.completedWorkouts.A = Boolean(parsed.completedWorkouts.A);
           base.completedWorkouts.B = Boolean(parsed.completedWorkouts.B);
         }
-        if (parsed.completedDates && typeof parsed.completedDates === 'object') {
-          base.completedDates.A = typeof parsed.completedDates.A === 'string' ? parsed.completedDates.A : null;
-          base.completedDates.B = typeof parsed.completedDates.B === 'string' ? parsed.completedDates.B : null;
-        }
-        if (parsed.sets) {
-          for (const key of Object.keys(base.sets)) {
-            if (Array.isArray(parsed.sets[key]) && parsed.sets[key].length === 3) {
-              base.sets[key] = parsed.sets[key].map(Boolean);
-            }
-          }
+        if (parsed.lastLoggedBanner && typeof parsed.lastLoggedBanner === 'object') {
+          base.lastLoggedBanner.A = typeof parsed.lastLoggedBanner.A === 'string' ? parsed.lastLoggedBanner.A : null;
+          base.lastLoggedBanner.B = typeof parsed.lastLoggedBanner.B === 'string' ? parsed.lastLoggedBanner.B : null;
         }
       }
 
-      // Restore timer accurately across reloads
       if (parsed.timer && typeof parsed.timer === 'object') {
         if (parsed.timer.status === 'running' && typeof parsed.timer.endTime === 'number') {
           const left = parsed.timer.endTime - Date.now();
@@ -263,15 +275,9 @@
             base.timer.status = 'running';
             base.timer.endTime = parsed.timer.endTime;
             base.timer.remainingMs = left;
-          } else {
-            base.timer.status = 'idle';
-            base.timer.endTime = null;
-            base.timer.remainingMs = REST_DURATION_MS;
           }
         } else if (parsed.timer.status === 'paused' && typeof parsed.timer.remainingMs === 'number') {
           base.timer.status = 'paused';
-          base.timer.remainingMs = Math.max(1000, parsed.timer.remainingMs);
-        } else if (parsed.timer.status === 'idle' && typeof parsed.timer.remainingMs === 'number') {
           base.timer.remainingMs = Math.max(1000, parsed.timer.remainingMs);
         }
       }
@@ -283,17 +289,11 @@
   let state = loadState();
   const expandedCues = new Set();
   let lastOpenedCueId = null;
-  let proteinPopoverOpen = false;
+  let proteinStripOpen = false;
   let timerTickId = null;
-  let spinnerIntervalId = null;
-  let spinnerFrameIdx = 0;
-  let readyFlashTimeoutId = null;
-  let readyFlashActive = false;
-  let proteinMeterTimers = [];
-  const setMorphTimers = new WeakMap();
   let audioCtx = null;
 
-  function reconcileDateAndWeek() {
+  function reconcileMidnightAndWeek() {
     let changed = false;
     const todayKey = getLocalDateKey();
     if (state.dateKey !== todayKey) {
@@ -305,21 +305,18 @@
     if (state.weekKey !== currentWeekKey) {
       state.weekKey = currentWeekKey;
       state.completedWorkouts = { A: false, B: false };
-      state.completedDates = { A: null, B: null };
-      state.sets = createEmptySets();
-      // state.loads and state.weights intentionally preserved across weeks
+      state.lastLoggedBanner = { A: null, B: null };
+      // Note: active sets are NOT wiped at midnight/rollover unless finalized via Finish Workout
       changed = true;
     }
     return changed;
   }
 
   function saveState() {
-    reconcileDateAndWeek();
+    reconcileMidnightAndWeek();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (_) {
-      // Ignore storage quota errors in restricted private modes
-    }
+    } catch (_) {}
   }
 
   // DOM Elements
@@ -329,46 +326,36 @@
     drawerBackdrop: document.getElementById('drawerBackdrop'),
     menuDrawer: document.getElementById('menuDrawer'),
     postureToggle: document.getElementById('postureToggle'),
-    postureBracket: document.getElementById('postureBracket'),
+    postureText: document.getElementById('postureText'),
     proteinToggle: document.getElementById('proteinToggle'),
-    proteinMark: document.getElementById('proteinMark'),
-    proteinLabel: document.getElementById('proteinLabel'),
-    proteinPopover: document.getElementById('proteinPopover'),
+    proteinText: document.getElementById('proteinText'),
+    proteinStrip: document.getElementById('proteinStrip'),
     tabA: document.getElementById('tabA'),
     tabB: document.getElementById('tabB'),
-    tabDoneA: document.getElementById('tabDoneA'),
-    tabDoneB: document.getElementById('tabDoneB'),
-    workoutProgress: document.getElementById('workoutProgress'),
-    workoutProgressFill: document.getElementById('workoutProgressFill'),
     exerciseList: document.getElementById('exerciseList'),
-    finishWorkoutBtn: document.getElementById('finishWorkoutBtn'),
-    sessionConfirm: document.getElementById('sessionConfirm'),
     asciiStagePre: document.getElementById('asciiStagePre'),
     asciiStageCaption: document.getElementById('asciiStageCaption'),
-    restBar: document.getElementById('restBar'),
-    restSpinner: document.getElementById('restSpinner'),
-    restPrefix: document.getElementById('restPrefix'),
+    finishWorkoutBtn: document.getElementById('finishWorkoutBtn'),
+    sessionConfirm: document.getElementById('sessionConfirm'),
     restTime: document.getElementById('restTime'),
     timerPlus15Btn: document.getElementById('timerPlus15Btn'),
     timerStartPauseBtn: document.getElementById('timerStartPauseBtn'),
     timerResetBtn: document.getElementById('timerResetBtn'),
-    weightWeekLabel: document.getElementById('weightWeekLabel'),
     weightForm: document.getElementById('weightForm'),
     weightInput: document.getElementById('weightInput'),
-    weightSummary: document.getElementById('weightSummary'),
-    enableNotifBtn: document.getElementById('enableNotifBtn'),
-    notifStatusText: document.getElementById('notifStatusText'),
-    downloadIcsBtn: document.getElementById('downloadIcsBtn'),
-    overrideBtnA: document.getElementById('overrideBtnA'),
-    overrideBtnB: document.getElementById('overrideBtnB'),
+    weightLog: document.getElementById('weightLog'),
     exportJsonBtn: document.getElementById('exportJsonBtn'),
     importJsonBtn: document.getElementById('importJsonBtn'),
     importFileInput: document.getElementById('importFileInput'),
-    backupStatusText: document.getElementById('backupStatusText')
+    backupStatusText: document.getElementById('backupStatusText'),
+    enableNotifBtn: document.getElementById('enableNotifBtn'),
+    notifStatusText: document.getElementById('notifStatusText'),
+    downloadIcsBtn: document.getElementById('downloadIcsBtn'),
+    clearHistoryBtn: document.getElementById('clearHistoryBtn')
   };
 
-  // Audio / Haptics / Web Notification for Rest Completion
-  function ensureAudioReady() {
+  // Web Audio API (880Hz Sine Wave, 150ms, Unlocked on First User Interaction)
+  function unlockAudio() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
     if (!audioCtx) {
@@ -379,31 +366,31 @@
     }
   }
 
-  function playCompletionChime() {
+  document.addEventListener('pointerdown', unlockAudio, { once: true });
+  document.addEventListener('click', unlockAudio, { once: true });
+
+  function playBeepCue() {
     try {
-      ensureAudioReady();
+      unlockAudio();
       if (audioCtx) {
         const now = audioCtx.currentTime;
-        const notes = [587.33, 880.0];
-        notes.forEach((freq, idx) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
-          gain.gain.setValueAtTime(0.0001, now + idx * 0.16);
-          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.16 + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.16 + 0.28);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now + idx * 0.16);
-          osc.stop(now + idx * 0.16 + 0.3);
-        });
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.2, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
       }
     } catch (_) {}
 
     if ('vibrate' in navigator) {
       try {
-        navigator.vibrate([180, 90, 220]);
+        navigator.vibrate([150]);
       } catch (_) {}
     }
 
@@ -412,7 +399,6 @@
 
   function triggerRestNotification() {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-
     const title = '90s rest complete';
     const options = {
       body: 'Ready for your next set.',
@@ -420,13 +406,10 @@
       tag: 'hedi-rest-timer',
       renotify: true
     };
-
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistration().then((reg) => {
         if (reg && typeof reg.showNotification === 'function') {
-          reg.showNotification(title, options).catch(() => {
-            new Notification(title, options);
-          });
+          reg.showNotification(title, options).catch(() => new Notification(title, options));
         } else {
           new Notification(title, options);
         }
@@ -438,59 +421,7 @@
     }
   }
 
-  // ASCII Micro-Animation Helpers
-  function startSpinner() {
-    stopSpinner();
-    if (prefersReducedMotion()) return;
-    spinnerFrameIdx = 0;
-    el.restSpinner.hidden = false;
-    el.restSpinner.textContent = BRAILLE_FRAMES[0];
-    spinnerIntervalId = setInterval(() => {
-      spinnerFrameIdx = (spinnerFrameIdx + 1) % BRAILLE_FRAMES.length;
-      el.restSpinner.textContent = BRAILLE_FRAMES[spinnerFrameIdx];
-    }, 120);
-  }
-
-  function stopSpinner() {
-    if (spinnerIntervalId !== null) {
-      clearInterval(spinnerIntervalId);
-      spinnerIntervalId = null;
-    }
-    el.restSpinner.textContent = '';
-    el.restSpinner.hidden = true;
-  }
-
-  function clearReadyFlash() {
-    if (readyFlashTimeoutId !== null) {
-      clearTimeout(readyFlashTimeoutId);
-      readyFlashTimeoutId = null;
-    }
-    readyFlashActive = false;
-  }
-
-  function clearProteinMeterAnim() {
-    proteinMeterTimers.forEach(clearTimeout);
-    proteinMeterTimers = [];
-  }
-
-  function animateProteinGoalHit() {
-    clearProteinMeterAnim();
-    if (prefersReducedMotion()) {
-      el.proteinMark.textContent = '[✓]';
-      return;
-    }
-    el.proteinMark.textContent = '[  ]';
-    proteinMeterTimers.push(
-      setTimeout(() => { el.proteinMark.textContent = '[= ]'; }, 65),
-      setTimeout(() => { el.proteinMark.textContent = '[==]'; }, 130),
-      setTimeout(() => {
-        el.proteinMark.textContent = '[✓]';
-        proteinMeterTimers = [];
-      }, 200)
-    );
-  }
-
-  // Interactive ASCII Stage Controller
+  // Pixel Mascot Stage Controller
   const stage = window.HediAsciiStage
     ? window.HediAsciiStage.create({
         preEl: el.asciiStagePre,
@@ -506,19 +437,24 @@
         stop: () => {}
       };
 
+  function anySetActiveInWorkout(workoutId) {
+    const workout = WORKOUTS[workoutId];
+    if (!workout) return false;
+    return workout.exercises.some((ex) => (state.sets[ex.id] || []).some(Boolean));
+  }
+
   function getOpenCueInActiveWorkout() {
-    const workout = WORKOUTS[state.activeView];
+    const workout = WORKOUTS[state.activeTab];
     if (!workout) return null;
     if (lastOpenedCueId && expandedCues.has(lastOpenedCueId)) {
-      const belongs = workout.exercises.some((ex) => ex.id === lastOpenedCueId);
-      if (belongs) return lastOpenedCueId;
+      if (workout.exercises.some((ex) => ex.id === lastOpenedCueId)) return lastOpenedCueId;
     }
     const found = workout.exercises.find((ex) => expandedCues.has(ex.id));
     return found ? found.id : null;
   }
 
   function syncBaselineStage() {
-    if (proteinPopoverOpen) {
+    if (proteinStripOpen) {
       stage.play('protein', { grams: state.daily.proteinGrams || 0 });
       return;
     }
@@ -541,9 +477,16 @@
       stage.play(openCueId);
       return;
     }
-    stage.play('idle', {
-      isDoneToday: Boolean(state.completedWorkouts[state.activeView])
-    });
+    if (state.completedWorkouts[state.activeTab]) {
+      stage.play('idle', { isDoneToday: true, caption: 'done for today.' });
+      return;
+    }
+    if (anySetActiveInWorkout(state.activeTab)) {
+      // Mid-session active stance
+      stage.play('rest_ready', { caption: 'in session.' });
+      return;
+    }
+    stage.play('idle', { isDoneToday: false, caption: 'ready.' });
   }
 
   // Rest Timer Controls
@@ -562,14 +505,12 @@
   }
 
   function startRestTimer(durationMs = REST_DURATION_MS, opts = {}) {
-    ensureAudioReady();
+    unlockAudio();
     clearTimerInterval();
-    clearReadyFlash();
     state.timer.status = 'running';
     state.timer.remainingMs = durationMs;
     state.timer.endTime = Date.now() + durationMs;
     saveState();
-    startSpinner();
     renderTimer();
     if (!opts.deferStage) {
       stage.play('rest', {
@@ -583,8 +524,6 @@
   function pauseRestTimer() {
     if (state.timer.status !== 'running') return;
     clearTimerInterval();
-    stopSpinner();
-    clearReadyFlash();
     const left = Math.max(0, state.timer.endTime - Date.now());
     state.timer.status = left > 0 ? 'paused' : 'idle';
     state.timer.remainingMs = left > 0 ? left : REST_DURATION_MS;
@@ -596,8 +535,6 @@
 
   function resetRestTimer() {
     clearTimerInterval();
-    stopSpinner();
-    clearReadyFlash();
     state.timer.status = 'idle';
     state.timer.remainingMs = REST_DURATION_MS;
     state.timer.endTime = null;
@@ -628,35 +565,21 @@
   function tickRestTimer() {
     if (state.timer.status !== 'running' || !state.timer.endTime) {
       clearTimerInterval();
-      stopSpinner();
       return;
     }
     const remaining = state.timer.endTime - Date.now();
     if (remaining <= 0) {
       clearTimerInterval();
-      stopSpinner();
       state.timer.status = 'finished';
       state.timer.remainingMs = 0;
       state.timer.endTime = null;
       saveState();
-
-      if (!prefersReducedMotion()) {
-        readyFlashActive = true;
-        renderTimer();
-        readyFlashTimeoutId = setTimeout(() => {
-          readyFlashActive = false;
-          readyFlashTimeoutId = null;
-          renderTimer();
-        }, 1500);
-      } else {
-        renderTimer();
-      }
-
+      renderTimer();
+      playBeepCue();
       stage.play('rest_ready', {
-        durationMs: 2200,
+        durationMs: 2000,
         onComplete: () => syncBaselineStage()
       });
-      playCompletionChime();
       return;
     }
     state.timer.remainingMs = remaining;
@@ -666,121 +589,64 @@
 
   function renderTimer() {
     const { status, remainingMs } = state.timer;
-    const isActive = status === 'running' || status === 'paused';
-    const isFinished = status === 'finished';
-
-    el.restBar.classList.toggle('is-active', isActive);
-    el.restBar.classList.toggle('is-finished', isFinished);
-
     if (status === 'running') {
-      el.restPrefix.hidden = true;
-      el.restSpinner.hidden = prefersReducedMotion();
       el.restTime.textContent = formatMs(remainingMs);
-      el.timerPlus15Btn.hidden = false;
-      el.timerResetBtn.hidden = false;
-      el.timerStartPauseBtn.textContent = 'Pause';
+      el.timerStartPauseBtn.textContent = 'PAUSE';
     } else if (status === 'paused') {
-      el.restPrefix.hidden = true;
-      el.restSpinner.hidden = true;
       el.restTime.textContent = formatMs(remainingMs);
-      el.timerPlus15Btn.hidden = false;
-      el.timerResetBtn.hidden = false;
-      el.timerStartPauseBtn.textContent = 'Resume';
-    } else if (isFinished) {
-      el.restPrefix.hidden = true;
-      el.restSpinner.hidden = true;
-      el.restTime.textContent = readyFlashActive ? '[ READY ]' : '00:00';
-      el.timerPlus15Btn.hidden = false;
-      el.timerResetBtn.hidden = false;
-      el.timerStartPauseBtn.textContent = 'Start';
+      el.timerStartPauseBtn.textContent = 'RESUME';
+    } else if (status === 'finished') {
+      el.restTime.textContent = '00:00';
+      el.timerStartPauseBtn.textContent = 'START';
     } else {
-      // Quiet idle bar: "Rest 01:30" on left, subtle "Start" on right
-      el.restPrefix.hidden = false;
-      el.restSpinner.hidden = true;
       el.restTime.textContent = formatMs(remainingMs || REST_DURATION_MS);
-      el.timerPlus15Btn.hidden = true;
-      el.timerResetBtn.hidden = true;
-      el.timerStartPauseBtn.textContent = 'Start';
+      el.timerStartPauseBtn.textContent = 'START';
     }
   }
 
   // Renderers
   function renderDailyStrip() {
     el.postureToggle.setAttribute('aria-checked', String(state.daily.posture));
-    el.postureBracket.textContent = state.daily.posture ? '[✓]' : '[ ]';
+    el.postureText.textContent = state.daily.posture ? '[✓] Posture' : '[ ] Posture';
 
     const grams = state.daily.proteinGrams || 0;
     const complete = grams >= PROTEIN_COMPLETE_MIN;
     state.daily.nutrition = complete;
 
     el.proteinToggle.classList.toggle('is-complete', complete);
-    el.proteinToggle.setAttribute('aria-expanded', String(proteinPopoverOpen));
-    el.proteinPopover.hidden = !proteinPopoverOpen;
-    el.proteinLabel.textContent = `Protein ${grams}/${PROTEIN_GOAL_GRAMS}g`;
-
-    if (complete) {
-      if (proteinMeterTimers.length === 0) {
-        el.proteinMark.textContent = '[✓]';
-      }
-    } else {
-      clearProteinMeterAnim();
-      el.proteinMark.textContent = '';
-    }
+    el.proteinToggle.setAttribute('aria-expanded', String(proteinStripOpen));
+    el.proteinStrip.hidden = !proteinStripOpen;
+    el.proteinText.textContent = complete
+      ? `[✓] Protein ${grams}/${PROTEIN_GOAL_GRAMS}g`
+      : `Protein ${grams}/${PROTEIN_GOAL_GRAMS}g`;
   }
 
   function renderTabs() {
-    el.tabA.setAttribute('aria-selected', String(state.activeView === 'A'));
-    el.tabB.setAttribute('aria-selected', String(state.activeView === 'B'));
-    el.tabDoneA.hidden = !state.completedWorkouts.A;
-    el.tabDoneB.hidden = !state.completedWorkouts.B;
+    el.tabA.setAttribute('aria-selected', String(state.activeTab === 'A'));
+    el.tabB.setAttribute('aria-selected', String(state.activeTab === 'B'));
+    el.tabA.textContent = `${WORKOUTS.A.tabLabel}${state.completedWorkouts.A ? ' [✓]' : ''}`;
+    el.tabB.textContent = `${WORKOUTS.B.tabLabel}${state.completedWorkouts.B ? ' [✓]' : ''}`;
   }
 
-  function renderProgressBar() {
-    const workout = WORKOUTS[state.activeView];
-    let completedCount = 0;
-    const totalSets = workout.exercises.length * 3; // 15
-
-    workout.exercises.forEach((ex) => {
-      const setArr = state.sets[ex.id] || [false, false, false];
-      setArr.forEach((done) => {
-        if (done) completedCount += 1;
-      });
-    });
-
-    const pct = (completedCount / totalSets) * 100;
-    el.workoutProgress.setAttribute('aria-valuenow', String(completedCount));
-    el.workoutProgressFill.style.width = `${pct}%`;
-  }
-
-  function renderSessionConfirm(workout) {
-    const isLogged = state.completedWorkouts[workout.id];
-    const loggedDateKey = state.completedDates[workout.id];
-    if (isLogged && loggedDateKey) {
-      el.sessionConfirm.textContent = `Logged for ${formatShortDateFromKey(loggedDateKey)}`;
-      el.sessionConfirm.hidden = false;
-    } else {
-      el.sessionConfirm.textContent = '';
-      el.sessionConfirm.hidden = true;
-    }
-  }
-
-  function renderWorkoutPanel() {
-    const workout = WORKOUTS[state.activeView];
+  function renderWorkoutTable() {
+    const workout = WORKOUTS[state.activeTab];
     el.exerciseList.innerHTML = '';
 
     workout.exercises.forEach((exercise) => {
       const setStates = state.sets[exercise.id] || [false, false, false];
-      const allDone = setStates.every(Boolean);
       const cueOpen = expandedCues.has(exercise.id);
 
-      const li = document.createElement('li');
-      li.className = `exercise-row${allDone ? ' all-sets-done' : ''}${cueOpen ? ' is-cue-open' : ''}`;
+      const row = document.createElement('div');
+      row.className = 'exercise-row';
+      row.setAttribute('role', 'row');
 
-      const mainRow = document.createElement('div');
-      mainRow.className = 'exercise-main';
+      const grid = document.createElement('div');
+      grid.className = 'exercise-grid';
 
-      const lead = document.createElement('div');
-      lead.className = 'exercise-lead';
+      // Left Cell: Name + Target Scheme (+ Form Cue on tap)
+      const leftCell = document.createElement('div');
+      leftCell.className = 'exercise-cell-left';
+      leftCell.setAttribute('role', 'cell');
 
       const nameBtn = document.createElement('button');
       nameBtn.type = 'button';
@@ -791,34 +657,35 @@
       nameSpan.className = 'exercise-name';
       nameSpan.textContent = exercise.name;
 
-      const prescSpan = document.createElement('span');
-      prescSpan.className = 'exercise-prescription';
-      prescSpan.textContent = exercise.prescription;
+      const schemeSpan = document.createElement('span');
+      schemeSpan.className = 'exercise-scheme';
+      schemeSpan.textContent = exercise.prescription;
 
       nameBtn.appendChild(nameSpan);
-      nameBtn.appendChild(prescSpan);
-      lead.appendChild(nameBtn);
+      nameBtn.appendChild(schemeSpan);
+      leftCell.appendChild(nameBtn);
 
-      const controls = document.createElement('div');
-      controls.className = 'exercise-controls';
+      // Middle Cell: Load Input
+      const loadCell = document.createElement('div');
+      loadCell.className = 'exercise-cell-load';
+      loadCell.setAttribute('role', 'cell');
 
       const loadInput = document.createElement('input');
       loadInput.type = 'text';
       loadInput.className = 'load-input';
-      loadInput.placeholder = 'Load';
       loadInput.maxLength = 10;
       loadInput.autocomplete = 'off';
       loadInput.spellcheck = false;
       loadInput.setAttribute('aria-label', `${exercise.name} load`);
+      const prevVal = state.prevLoads[exercise.id];
+      loadInput.placeholder = prevVal ? `prev: ${prevVal}` : 'Load';
       loadInput.value = state.loads[exercise.id] || '';
 
       let editedLoad = false;
       loadInput.addEventListener('focus', () => {
         editedLoad = false;
-        const val = loadInput.value.trim().toLowerCase();
-        stage.play('load', {
-          caption: val ? `load: ${val}.` : 'set working load.'
-        });
+        const v = loadInput.value.trim().toLowerCase();
+        stage.play('load', { caption: v ? `load: ${v}.` : 'set load.' });
       });
       loadInput.addEventListener('input', () => {
         editedLoad = true;
@@ -833,7 +700,7 @@
         if (editedLoad) {
           stage.play('load', {
             caption: 'load updated.',
-            durationMs: 900,
+            durationMs: 800,
             onComplete: () => syncBaselineStage()
           });
         } else {
@@ -841,10 +708,12 @@
         }
       });
 
-      const setGroup = document.createElement('div');
-      setGroup.className = 'set-group';
-      setGroup.setAttribute('role', 'group');
-      setGroup.setAttribute('aria-label', `${exercise.name} sets`);
+      loadCell.appendChild(loadInput);
+
+      // Right Cell: 3 Square Set Boxes (32x32)
+      const setsCell = document.createElement('div');
+      setsCell.className = 'exercise-cell-sets';
+      setsCell.setAttribute('role', 'cell');
 
       setStates.forEach((done, setIdx) => {
         const btn = document.createElement('button');
@@ -853,29 +722,18 @@
         btn.setAttribute('aria-pressed', String(done));
         btn.setAttribute('aria-label', `${exercise.name}, set ${setIdx + 1}`);
         btn.textContent = String(setIdx + 1);
-        btn.addEventListener('click', () => toggleExerciseSet(workout.id, exercise.id, setIdx, btn, li));
-        setGroup.appendChild(btn);
+        btn.addEventListener('click', () => toggleExerciseSet(workout.id, exercise.id, setIdx, btn));
+        setsCell.appendChild(btn);
       });
 
-      controls.appendChild(loadInput);
-      controls.appendChild(setGroup);
-
-      mainRow.appendChild(lead);
-      mainRow.appendChild(controls);
-
-      const cueDrawer = document.createElement('div');
-      cueDrawer.className = 'cue-drawer';
-      cueDrawer.setAttribute('aria-hidden', String(!cueOpen));
-
-      const cueInner = document.createElement('div');
-      cueInner.className = 'cue-inner';
+      grid.appendChild(leftCell);
+      grid.appendChild(loadCell);
+      grid.appendChild(setsCell);
 
       const cuePara = document.createElement('p');
       cuePara.className = 'exercise-cue';
       cuePara.textContent = exercise.cue;
-
-      cueInner.appendChild(cuePara);
-      cueDrawer.appendChild(cueInner);
+      cuePara.hidden = !cueOpen;
 
       nameBtn.addEventListener('click', () => {
         const nextOpen = !expandedCues.has(exercise.id);
@@ -888,101 +746,94 @@
           if (lastOpenedCueId === exercise.id) lastOpenedCueId = null;
           syncBaselineStage();
         }
-        li.classList.toggle('is-cue-open', nextOpen);
         nameBtn.setAttribute('aria-expanded', String(nextOpen));
-        cueDrawer.setAttribute('aria-hidden', String(!nextOpen));
+        cuePara.hidden = !nextOpen;
       });
 
-      li.appendChild(mainRow);
-      li.appendChild(cueDrawer);
-      el.exerciseList.appendChild(li);
+      row.appendChild(grid);
+      row.appendChild(cuePara);
+      el.exerciseList.appendChild(row);
     });
 
     el.finishWorkoutBtn.textContent = `Finish ${workout.title}`;
-    renderSessionConfirm(workout);
-    renderProgressBar();
+
+    const loggedDate = state.lastLoggedBanner[workout.id];
+    if (loggedDate) {
+      el.sessionConfirm.textContent = `LOGGED FOR ${loggedDate}`;
+      el.sessionConfirm.hidden = false;
+    } else {
+      el.sessionConfirm.textContent = '';
+      el.sessionConfirm.hidden = true;
+    }
   }
 
-  function renderMenuDrawer() {
-    el.weightWeekLabel.textContent = formatWeekLabel();
-
-    const currentWk = state.weekKey;
+  function renderWeightLog() {
+    el.weightLog.innerHTML = '';
     const sortedWeeks = Object.keys(state.weights).sort();
-    const priorWeeks = sortedWeeks.filter((wk) => wk < currentWk);
-    const prevWk = priorWeeks.length > 0 ? priorWeeks[priorWeeks.length - 1] : null;
-    const currentWeight = state.weights[currentWk];
-
-    if (typeof currentWeight === 'number') {
-      if (document.activeElement !== el.weightInput) {
-        el.weightInput.value = currentWeight.toFixed(1);
-      }
-      if (prevWk !== null && typeof state.weights[prevWk] === 'number') {
-        const delta = Math.round((currentWeight - state.weights[prevWk]) * 10) / 10;
-        const sign = delta > 0 ? '+' : '';
-        el.weightSummary.textContent = `${currentWeight.toFixed(1)} kg (${sign}${delta.toFixed(1)})`;
-      } else {
-        el.weightSummary.textContent = `${currentWeight.toFixed(1)} kg`;
-      }
-    } else {
-      if (document.activeElement !== el.weightInput) {
-        el.weightInput.value = '';
-      }
-      if (prevWk !== null && typeof state.weights[prevWk] === 'number') {
-        el.weightSummary.textContent = `Last week: ${state.weights[prevWk].toFixed(1)} kg`;
-      } else {
-        el.weightSummary.textContent = 'No entry logged this week';
-      }
+    const currentWk = state.weekKey;
+    const currentVal = state.weights[currentWk];
+    if (typeof currentVal === 'number' && document.activeElement !== el.weightInput) {
+      el.weightInput.value = currentVal.toFixed(1);
     }
 
-    el.overrideBtnA.textContent = state.completedWorkouts.A ? 'Workout A: Done [✓]' : 'Workout A: Open';
-    el.overrideBtnB.textContent = state.completedWorkouts.B ? 'Workout B: Done [✓]' : 'Workout B: Open';
+    if (sortedWeeks.length === 0) {
+      const li = document.createElement('li');
+      li.textContent = 'No weekly weights logged.';
+      el.weightLog.appendChild(li);
+      return;
+    }
 
-    renderNotificationStatus();
+    // Compact 4-week delta log (most recent 4 weeks, newest first)
+    const recentFour = sortedWeeks.slice(-4).reverse();
+    recentFour.forEach((wk) => {
+      const idx = sortedWeeks.indexOf(wk);
+      const val = state.weights[wk];
+      let deltaText = '';
+      if (idx > 0) {
+        const prev = state.weights[sortedWeeks[idx - 1]];
+        const diff = Math.round((val - prev) * 10) / 10;
+        const sign = diff > 0 ? '+' : '';
+        deltaText = ` (${sign}${diff.toFixed(1)})`;
+      }
+      const li = document.createElement('li');
+      li.textContent = `${wk}: ${val.toFixed(1)} kg${deltaText}`;
+      el.weightLog.appendChild(li);
+    });
   }
 
   function renderNotificationStatus() {
     if (!('Notification' in window)) {
-      el.notifStatusText.textContent = 'Web notifications unsupported on this browser; use calendar alerts below.';
+      el.notifStatusText.textContent = 'Web notifications unsupported on this browser.';
       el.enableNotifBtn.disabled = true;
-      el.enableNotifBtn.textContent = 'Notifications unavailable';
       return;
     }
-
     const perm = Notification.permission;
     if (perm === 'granted') {
-      el.notifStatusText.textContent = 'Active: 90s rest alerts enabled.';
-      el.enableNotifBtn.textContent = 'Notifications enabled';
+      el.notifStatusText.textContent = 'ACTIVE: 90S REST ALERTS ENABLED';
+      el.enableNotifBtn.textContent = 'Notifications Enabled';
     } else if (perm === 'denied') {
-      el.notifStatusText.textContent = 'Blocked in browser settings. Enable in site permissions.';
-      el.enableNotifBtn.textContent = 'Notifications blocked';
+      el.notifStatusText.textContent = 'BLOCKED IN BROWSER SETTINGS';
+      el.enableNotifBtn.textContent = 'Notifications Blocked';
     } else {
-      el.notifStatusText.textContent = 'Permission not requested yet.';
-      el.enableNotifBtn.textContent = 'Enable notifications';
+      el.notifStatusText.textContent = 'Permission not requested';
+      el.enableNotifBtn.textContent = 'Enable Notifications';
     }
   }
 
   function renderAll() {
     renderDailyStrip();
     renderTabs();
-    renderWorkoutPanel();
+    renderWorkoutTable();
     renderTimer();
-    renderMenuDrawer();
+    renderWeightLog();
+    renderNotificationStatus();
   }
 
   // User Actions
-  function toggleExerciseSet(workoutId, exerciseId, setIdx, btn, rowEl) {
-    const existingTimers = setMorphTimers.get(btn);
-    if (existingTimers) {
-      existingTimers.forEach(clearTimeout);
-      setMorphTimers.delete(btn);
-    }
-
-    const current = state.sets[exerciseId][setIdx];
-    const nextVal = !current;
+  function toggleExerciseSet(workoutId, exerciseId, setIdx, btn) {
+    const nextVal = !state.sets[exerciseId][setIdx];
     state.sets[exerciseId][setIdx] = nextVal;
-
     btn.setAttribute('aria-pressed', String(nextVal));
-    rowEl.classList.toggle('all-sets-done', state.sets[exerciseId].every(Boolean));
 
     if (nextVal) {
       startRestTimer(REST_DURATION_MS, { deferStage: true });
@@ -990,123 +841,86 @@
         reps: 2,
         onComplete: () => syncBaselineStage()
       });
-
-      if (prefersReducedMotion()) {
-        btn.textContent = String(setIdx + 1);
-      } else {
-        const frames = ['[', '/', '*', '✓'];
-        btn.textContent = frames[0];
-        const timers = [
-          setTimeout(() => { btn.textContent = frames[1]; }, 60),
-          setTimeout(() => { btn.textContent = frames[2]; }, 120),
-          setTimeout(() => { btn.textContent = frames[3]; }, 180),
-          setTimeout(() => {
-            btn.textContent = String(setIdx + 1);
-            setMorphTimers.delete(btn);
-          }, 240)
-        ];
-        setMorphTimers.set(btn, timers);
-      }
     } else {
-      btn.textContent = String(setIdx + 1);
+      syncBaselineStage();
     }
 
     saveState();
-    renderProgressBar();
   }
 
   function finishActiveWorkout() {
-    const id = state.activeView;
+    const id = state.activeTab;
     const workout = WORKOUTS[id];
     if (!workout) return;
 
-    const loggedKey = getLocalDateKey();
-    state.completedWorkouts[id] = true;
-    state.completedDates[id] = loggedKey;
+    const todayKey = getLocalDateKey();
+    const sessionLoads = {};
 
     workout.exercises.forEach((ex) => {
+      const val = (state.loads[ex.id] || '').trim();
+      if (val) {
+        sessionLoads[ex.id] = val;
+        state.prevLoads[ex.id] = val;
+      } else if (state.prevLoads[ex.id]) {
+        sessionLoads[ex.id] = state.prevLoads[ex.id];
+      }
       state.sets[ex.id] = [false, false, false];
+    });
+
+    state.completedWorkouts[id] = true;
+    state.lastLoggedBanner[id] = todayKey;
+    state.history.push({
+      date: todayKey,
+      workout: id,
+      loads: sessionLoads
     });
 
     saveState();
     renderTabs();
-    renderWorkoutPanel();
-    renderMenuDrawer();
+    renderWorkoutTable();
+
     stage.play('finish', {
-      dateLabel: formatShortDateFromKey(loggedKey).toLowerCase(),
+      dateLabel: todayKey,
       onComplete: () => syncBaselineStage()
     });
   }
 
   function adjustProtein(delta) {
-    reconcileDateAndWeek();
-    const prevGrams = state.daily.proteinGrams || 0;
-    const wasComplete = prevGrams >= PROTEIN_COMPLETE_MIN;
-    const nextGrams = Math.max(0, Math.min(400, prevGrams + delta));
-    const nowComplete = nextGrams >= PROTEIN_COMPLETE_MIN;
-
-    state.daily.proteinGrams = nextGrams;
-    state.daily.nutrition = nowComplete;
-
-    if (!wasComplete && nowComplete) {
-      animateProteinGoalHit();
-    }
+    reconcileMidnightAndWeek();
+    const prev = state.daily.proteinGrams || 0;
+    const next = Math.max(0, Math.min(400, prev + delta));
+    state.daily.proteinGrams = next;
+    state.daily.nutrition = next >= PROTEIN_COMPLETE_MIN;
     saveState();
     renderDailyStrip();
-    stage.play('protein', { grams: nextGrams });
+    stage.play('protein', { grams: next });
   }
 
-  // ICS Calendar Generation (RFC 5545 compliant, recurring RRULE + VALARM)
+  // ICS & JSON Backup Helpers
   function escapeIcsText(str) {
-    return str
-      .replace(/\\/g, '\\\\')
-      .replace(/;/g, '\\;')
-      .replace(/,/g, '\\,')
-      .replace(/\n/g, '\\n');
+    return str.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
   }
 
   function formatIcsLocalDateTime(date, hour, minute) {
-    return (
-      `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}` +
-      `T${pad2(hour)}${pad2(minute)}00`
-    );
+    return `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}T${pad2(hour)}${pad2(minute)}00`;
   }
 
   function formatIcsUtcStamp(date = new Date()) {
-    return (
-      `${date.getUTCFullYear()}${pad2(date.getUTCMonth() + 1)}${pad2(date.getUTCDate())}` +
-      `T${pad2(date.getUTCHours())}${pad2(date.getUTCMinutes())}${pad2(date.getUTCSeconds())}Z`
-    );
+    return `${date.getUTCFullYear()}${pad2(date.getUTCMonth() + 1)}${pad2(date.getUTCDate())}T${pad2(date.getUTCHours())}${pad2(date.getUTCMinutes())}${pad2(date.getUTCSeconds())}Z`;
   }
 
   function getNextWeekdayDate(targetDayIndex, fromDate = new Date()) {
     const result = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate());
-    const current = result.getDay();
-    const delta = (targetDayIndex - current + 7) % 7;
+    const delta = (targetDayIndex - result.getDay() + 7) % 7;
     result.setDate(result.getDate() + delta);
     return result;
-  }
-
-  function buildWorkoutDescription(workout) {
-    const lines = [
-      `${workout.title}: ${workout.subtitle}`,
-      `Schedule: Primary ${workout.primaryDay} (${workout.backupDay} is the backup day).`,
-      '',
-      'Exercises:'
-    ];
-    workout.exercises.forEach((ex, i) => {
-      lines.push(`${i + 1}. ${ex.name} — ${ex.prescription} (${ex.cue})`);
-    });
-    lines.push('', 'Daily baseline: 10 Wall Slides + 90-110g protein (~1,900-2,100 kcal).');
-    return lines.join('\n');
   }
 
   function generateIcsContent() {
     const dtStamp = formatIcsUtcStamp();
     const nextMonday = getNextWeekdayDate(1);
     const nextFriday = getNextWeekdayDate(5);
-
-    const scheduleSpecs = [
+    const specs = [
       { workout: WORKOUTS.A, startDate: nextMonday, hour: 8, minute: 0, slotTag: '0800' },
       { workout: WORKOUTS.A, startDate: nextMonday, hour: 12, minute: 0, slotTag: '1200' },
       { workout: WORKOUTS.B, startDate: nextFriday, hour: 8, minute: 0, slotTag: '0800' },
@@ -1116,33 +930,35 @@
     const lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//hedi//Personal Training Ledger//EN',
+      'PRODID:-//hedi//Pocket Terminal//EN',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       'X-WR-CALNAME:hedi Training Alerts'
     ];
 
-    for (const spec of scheduleSpecs) {
-      const { workout, startDate, hour, minute, slotTag } = spec;
-      const dtStart = formatIcsLocalDateTime(startDate, hour, minute);
-      const dtEnd = formatIcsLocalDateTime(startDate, hour, minute + 30);
-      const uid = `hedi-${workout.id.toLowerCase()}-${slotTag}@hedi.local`;
-      const summary = `hedi — ${workout.title} (${workout.subtitle})`;
-      const description = escapeIcsText(buildWorkoutDescription(workout));
+    for (const s of specs) {
+      const descLines = [
+        `${s.workout.title}: ${s.workout.subtitle}`,
+        `Primary ${s.workout.primaryDay} (${s.workout.backupDay} is backup).`,
+        ''
+      ];
+      s.workout.exercises.forEach((ex, i) => {
+        descLines.push(`${i + 1}. ${ex.name} — ${ex.prescription}`);
+      });
 
       lines.push(
         'BEGIN:VEVENT',
-        `UID:${uid}`,
+        `UID:hedi-${s.workout.id.toLowerCase()}-${s.slotTag}@hedi.local`,
         `DTSTAMP:${dtStamp}`,
-        `DTSTART:${dtStart}`,
-        `DTEND:${dtEnd}`,
-        `RRULE:FREQ=WEEKLY;BYDAY=${workout.icsByDay}`,
-        `SUMMARY:${escapeIcsText(summary)}`,
-        `DESCRIPTION:${description}`,
+        `DTSTART:${formatIcsLocalDateTime(s.startDate, s.hour, s.minute)}`,
+        `DTEND:${formatIcsLocalDateTime(s.startDate, s.hour, s.minute + 30)}`,
+        `RRULE:FREQ=WEEKLY;BYDAY=${s.workout.icsByDay}`,
+        `SUMMARY:${escapeIcsText(`hedi — ${s.workout.title}`)}`,
+        `DESCRIPTION:${escapeIcsText(descLines.join('\n'))}`,
         'BEGIN:VALARM',
         'TRIGGER:PT0S',
         'ACTION:DISPLAY',
-        `DESCRIPTION:${escapeIcsText(`${workout.title} (${workout.backupDay} backup)`)}`,
+        `DESCRIPTION:${escapeIcsText(`${s.workout.title} (${s.workout.backupDay} backup)`)}`,
         'END:VALARM',
         'END:VEVENT'
       );
@@ -1164,42 +980,56 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function downloadIcsFile() {
-    downloadBlob(generateIcsContent(), 'text/calendar;charset=utf-8', 'hedi-workout-alerts.ics');
-  }
-
-  // JSON Backup Export & Import
   function setBackupStatus(msg) {
     el.backupStatusText.textContent = msg;
     el.backupStatusText.hidden = !msg;
   }
 
-  function exportJsonBackup() {
+  function exportDataJson() {
     saveState();
     const json = JSON.stringify(state, null, 2);
     downloadBlob(json, 'application/json;charset=utf-8', `hedi-backup-${getLocalDateKey()}.json`);
-    setBackupStatus('Backup exported.');
+    setBackupStatus(`EXPORTED: hedi-backup-${getLocalDateKey()}.json`);
   }
 
-  function importJsonBackup(rawText) {
+  function importDataJson(rawText) {
     try {
-      const incoming = JSON.parse(rawText);
-      if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
-        throw new Error('Invalid JSON structure');
+      const parsed = JSON.parse(rawText);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Malformed JSON backup');
       }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(incoming));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       state = loadState();
       saveState();
       renderAll();
-      setBackupStatus('Backup restored.');
+      syncBaselineStage();
+      setBackupStatus('BACKUP RESTORED.');
     } catch (_) {
-      setBackupStatus('Invalid backup file.');
+      setBackupStatus('ERROR: INVALID JSON BACKUP FILE.');
     }
+  }
+
+  function clearAllHistory() {
+    const ok = typeof window.confirm === 'function'
+      ? window.confirm('Clear all workout history, loads, and weights?')
+      : true;
+    if (!ok) return;
+
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch (_) {}
+
+    state = createDefaultState();
+    saveState();
+    renderAll();
+    syncBaselineStage();
+    setBackupStatus('ALL HISTORY CLEARED.');
   }
 
   // Event Listeners
   el.postureToggle.addEventListener('click', () => {
-    reconcileDateAndWeek();
+    reconcileMidnightAndWeek();
     state.daily.posture = !state.daily.posture;
     saveState();
     renderDailyStrip();
@@ -1214,43 +1044,44 @@
   });
 
   el.proteinToggle.addEventListener('click', () => {
-    proteinPopoverOpen = !proteinPopoverOpen;
+    proteinStripOpen = !proteinStripOpen;
     renderDailyStrip();
-    if (proteinPopoverOpen) {
+    if (proteinStripOpen) {
       stage.play('protein', { grams: state.daily.proteinGrams || 0 });
     } else {
       syncBaselineStage();
     }
   });
 
-  Array.from(el.proteinPopover.querySelectorAll('[data-protein-delta]')).forEach((chip) => {
-    chip.addEventListener('click', () => {
-      const delta = Number(chip.getAttribute('data-protein-delta'));
+  Array.from(el.proteinStrip.querySelectorAll('.protein-inc-btn')).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const action = btn.getAttribute('data-protein-action');
+      if (action === 'reset') {
+        reconcileMidnightAndWeek();
+        state.daily.proteinGrams = 0;
+        state.daily.nutrition = false;
+        saveState();
+        renderDailyStrip();
+        stage.play('protein', { grams: 0 });
+        return;
+      }
+      const delta = Number(btn.getAttribute('data-protein-delta'));
       if (Number.isFinite(delta)) {
         adjustProtein(delta);
       }
     });
   });
 
-  document.addEventListener('click', (e) => {
-    if (!proteinPopoverOpen) return;
-    const t = e.target;
-    if (t && typeof t.closest === 'function' && !t.closest('.daily-strip-wrap')) {
-      proteinPopoverOpen = false;
-      renderDailyStrip();
-      syncBaselineStage();
-    }
-  });
-
   [el.tabA, el.tabB].forEach((tabBtn) => {
     tabBtn.addEventListener('click', () => {
-      const targetView = tabBtn.getAttribute('data-view');
-      if (!targetView || state.activeView === targetView) return;
-      state.activeView = targetView;
+      const target = tabBtn.getAttribute('data-view');
+      if (!target || state.activeTab === target) return;
+      state.activeTab = target;
+      saveState();
       renderTabs();
-      renderWorkoutPanel();
+      renderWorkoutTable();
       stage.play('tab_switch', {
-        workoutId: targetView,
+        workoutId: target,
         onComplete: () => syncBaselineStage()
       });
     });
@@ -1276,12 +1107,12 @@
     addFifteenSeconds();
   });
 
-  // Menu Slide-Over Drawer
   function openMenu() {
-    proteinPopoverOpen = false;
+    proteinStripOpen = false;
     renderDailyStrip();
     setBackupStatus('');
-    renderMenuDrawer();
+    renderWeightLog();
+    renderNotificationStatus();
     el.drawerBackdrop.hidden = false;
     el.menuDrawer.hidden = false;
     el.closeMenuBtn.focus();
@@ -1299,10 +1130,9 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!el.menuDrawer.hidden) {
-        closeMenu();
-      } else if (proteinPopoverOpen) {
-        proteinPopoverOpen = false;
+      if (!el.menuDrawer.hidden) closeMenu();
+      else if (proteinStripOpen) {
+        proteinStripOpen = false;
         renderDailyStrip();
         syncBaselineStage();
       }
@@ -1311,55 +1141,17 @@
 
   el.weightForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    const raw = el.weightInput.value.trim().replace(',', '.');
-    const parsed = parseFloat(raw);
-    if (!Number.isFinite(parsed) || parsed < 20 || parsed > 300) {
-      el.weightSummary.textContent = 'Enter a valid weight in kg (e.g. 53.0)';
-      return;
-    }
+    const parsed = parseFloat(el.weightInput.value.trim().replace(',', '.'));
+    if (!Number.isFinite(parsed) || parsed < 20 || parsed > 300) return;
     const rounded = Math.round(parsed * 10) / 10;
     state.weights[state.weekKey] = rounded;
     el.weightInput.value = rounded.toFixed(1);
     el.weightInput.blur();
     saveState();
-    renderMenuDrawer();
+    renderWeightLog();
   });
 
-  el.overrideBtnA.addEventListener('click', () => {
-    const next = !state.completedWorkouts.A;
-    state.completedWorkouts.A = next;
-    state.completedDates.A = next ? (state.completedDates.A || getLocalDateKey()) : null;
-    saveState();
-    renderAll();
-    syncBaselineStage();
-  });
-
-  el.overrideBtnB.addEventListener('click', () => {
-    const next = !state.completedWorkouts.B;
-    state.completedWorkouts.B = next;
-    state.completedDates.B = next ? (state.completedDates.B || getLocalDateKey()) : null;
-    saveState();
-    renderAll();
-    syncBaselineStage();
-  });
-
-  el.enableNotifBtn.addEventListener('click', async () => {
-    ensureAudioReady();
-    if (!('Notification' in window)) return;
-    try {
-      const result = await Notification.requestPermission();
-      renderNotificationStatus();
-      if (result === 'granted') {
-        triggerRestNotification();
-      }
-    } catch (_) {
-      renderNotificationStatus();
-    }
-  });
-
-  el.downloadIcsBtn.addEventListener('click', downloadIcsFile);
-
-  el.exportJsonBtn.addEventListener('click', exportJsonBackup);
+  el.exportJsonBtn.addEventListener('click', exportDataJson);
   el.importJsonBtn.addEventListener('click', () => {
     el.importFileInput.value = '';
     el.importFileInput.click();
@@ -1369,21 +1161,33 @@
     if (!file) return;
     try {
       const text = await file.text();
-      importJsonBackup(text);
+      importDataJson(text);
     } catch (_) {
-      setBackupStatus('Failed to read file.');
+      setBackupStatus('ERROR: FAILED TO READ FILE.');
     }
   });
 
-  // Reconcile timer & midnight rollover whenever user returns to the app; pause stage loop when hidden
+  el.clearHistoryBtn.addEventListener('click', clearAllHistory);
+
+  el.enableNotifBtn.addEventListener('click', async () => {
+    unlockAudio();
+    if (!('Notification' in window)) return;
+    try {
+      await Notification.requestPermission();
+      renderNotificationStatus();
+    } catch (_) {
+      renderNotificationStatus();
+    }
+  });
+
+  el.downloadIcsBtn.addEventListener('click', () => {
+    downloadBlob(generateIcsContent(), 'text/calendar;charset=utf-8', 'hedi-workout-alerts.ics');
+  });
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      if (reconcileDateAndWeek()) {
-        saveState();
-      }
-      if (state.timer.status === 'running') {
-        tickRestTimer();
-      }
+      if (reconcileMidnightAndWeek()) saveState();
+      if (state.timer.status === 'running') tickRestTimer();
       renderAll();
       stage.setPaused(false);
       syncBaselineStage();
@@ -1392,37 +1196,14 @@
     }
   });
 
-  // Respond live if OS reduced-motion setting flips mid-session
-  if (window.matchMedia) {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onMotionChange = () => {
-      if (mq.matches) {
-        stopSpinner();
-        clearReadyFlash();
-        clearProteinMeterAnim();
-        renderAll();
-        syncBaselineStage();
-      } else {
-        if (state.timer.status === 'running') {
-          startSpinner();
-        }
-        syncBaselineStage();
-      }
-    };
-    if (mq.addEventListener) {
-      mq.addEventListener('change', onMotionChange);
-    }
-  }
-
   // Initialize
   renderAll();
   if (state.timer.status === 'running') {
-    startSpinner();
     timerTickId = setInterval(tickRestTimer, 200);
   }
   syncBaselineStage();
 
-  // Register Service Worker using relative path for GitHub Pages subpath compatibility
+  // Register Service Worker with relative path
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});

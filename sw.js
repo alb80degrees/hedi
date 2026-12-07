@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hedi-v8';
+const CACHE_NAME = 'hedi-v9';
 const CORE_ASSETS = [
   './',
   './index.html',
