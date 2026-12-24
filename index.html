@@ -22,9 +22,11 @@
     <header class="terminal-header">
       <h1 class="brand-mark">hedi</h1>
       <button type="button" class="menu-btn" id="openMenuBtn" aria-haspopup="dialog" aria-controls="menuDrawer">
-        Menu
+        Menu<span class="menu-dot" id="menuBackupDot" aria-hidden="true" hidden> •</span>
       </button>
     </header>
+
+    <div class="storage-notice" id="storageNotice" role="alert" hidden></div>
 
     <section class="daily-section" aria-label="Daily baseline">
       <div class="daily-strip">
@@ -41,7 +43,7 @@
         <button type="button" class="protein-inc-btn" data-protein-delta="10">+10</button>
         <button type="button" class="protein-inc-btn" data-protein-delta="25">+25</button>
         <button type="button" class="protein-inc-btn" data-protein-delta="30">+30</button>
-        <button type="button" class="protein-inc-btn protein-reset-btn" data-protein-action="reset">Reset</button>
+        <button type="button" class="protein-inc-btn protein-reset-btn" id="proteinResetBtn" data-protein-action="reset">Reset</button>
       </div>
     </section>
 
@@ -54,6 +56,15 @@
       </button>
     </nav>
 
+    <section class="stale-banner" id="staleBanner" role="region" aria-label="Unlogged workout recovery" hidden>
+      <p class="stale-banner-copy" id="staleBannerCopy"></p>
+      <div class="stale-banner-actions">
+        <button type="button" class="stale-action-btn" id="staleLogBtn">LOG</button>
+        <button type="button" class="stale-action-btn" id="staleResumeBtn">RESUME</button>
+        <button type="button" class="stale-action-btn" id="staleDiscardBtn">DISCARD</button>
+      </div>
+    </section>
+
     <main class="terminal-main" id="mainContent">
       <div class="exercise-table" id="exerciseList" role="table" aria-label="Exercises"></div>
 
@@ -64,7 +75,10 @@
         </section>
 
         <button type="button" class="finish-btn" id="finishWorkoutBtn">Finish Workout A</button>
-        <p class="logged-banner" id="sessionConfirm" role="status" aria-live="polite" hidden></p>
+        <div class="logged-banner" id="sessionConfirm" role="status" aria-live="polite" hidden>
+          <span id="sessionConfirmText"></span>
+          <button type="button" class="inline-undo-btn" id="undoFinishBtn" hidden>UNDO</button>
+        </div>
       </div>
     </main>
 
@@ -111,6 +125,7 @@
 
       <section class="drawer-section">
         <h3 class="drawer-heading">Data Backup</h3>
+        <p class="backup-overdue-notice" id="backupOverdueNotice" hidden>BACKUP OVERDUE — EXPORT JSON</p>
         <div class="drawer-btn-row">
           <button type="button" class="drawer-btn" id="exportJsonBtn">Export Data (JSON)</button>
           <button type="button" class="drawer-btn" id="importJsonBtn">Import Data (JSON)</button>

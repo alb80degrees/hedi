@@ -114,6 +114,21 @@ input:focus-visible {
   color: var(--bg);
 }
 
+.menu-dot {
+  font-weight: 700;
+}
+
+.storage-notice {
+  padding: 6px 16px;
+  border-top: 1px solid var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
 /* 2. Sub-header / Daily Strip (44px) */
 .daily-section {
   border-top: 1px solid var(--fg);
@@ -208,6 +223,49 @@ input:focus-visible {
 .tab-btn[aria-selected="true"] {
   background: var(--fg);
   color: var(--bg);
+}
+
+/* Stale Session Recovery Banner */
+.stale-banner {
+  background: var(--fg);
+  color: var(--bg);
+  border-bottom: 1px solid var(--fg);
+  padding: 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stale-banner-copy {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+
+.stale-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stale-action-btn {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--bg);
+  background: var(--fg);
+  border: 1px solid var(--bg);
+  padding: 5px 8px;
+}
+
+.stale-action-btn:hover,
+.stale-action-btn:active {
+  background: var(--bg);
+  color: var(--fg);
 }
 
 /* 4. Tabular Exercise Rows */
@@ -389,8 +447,28 @@ input:focus-visible {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
-  text-align: center;
   text-transform: uppercase;
+  background: var(--bg);
+  color: var(--fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.inline-undo-btn {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  border: 1px solid var(--fg);
+  padding: 3px 8px;
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.inline-undo-btn:hover,
+.inline-undo-btn:active {
   background: var(--bg);
   color: var(--fg);
 }
@@ -407,6 +485,17 @@ input:focus-visible {
   justify-content: space-between;
   align-items: center;
   z-index: 50;
+}
+
+.rest-bar.is-flash {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.rest-bar.is-flash .rest-btn {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--bg);
 }
 
 .rest-readout {
@@ -583,9 +672,21 @@ input:focus-visible {
 }
 
 .drawer-btn:hover,
-.drawer-btn:active {
+.drawer-btn:active,
+.drawer-btn.is-confirming {
   background: var(--fg);
   color: var(--bg);
+}
+
+.backup-overdue-notice {
+  margin: 0;
+  padding: 6px 8px;
+  background: var(--fg);
+  color: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 .drawer-status {

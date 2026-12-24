@@ -7,6 +7,7 @@
   const PLUS_STEP_MS = 15 * 1000;
   const PROTEIN_GOAL_GRAMS = 100;
   const PROTEIN_COMPLETE_MIN = 90;
+  const BACKUP_OVERDUE_DAYS = 14;
 
   const WORKOUTS = {
     A: {
@@ -118,6 +119,19 @@
     return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
   }
 
+  function parseDateKeyMs(dateKey) {
+    if (typeof dateKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return NaN;
+    const [y, m, d] = dateKey.split('-').map(Number);
+    return new Date(y, m - 1, d).getTime();
+  }
+
+  function daysBetweenKeys(fromKey, toKey) {
+    const a = parseDateKeyMs(fromKey);
+    const b = parseDateKeyMs(toKey);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return Infinity;
+    return Math.floor((b - a) / (24 * 60 * 60 * 1000));
+  }
+
   function getMondayStart(date = new Date()) {
     const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const day = d.getDay();
@@ -160,6 +174,10 @@
       weekKey: getWeekKey(),
       dateKey: getLocalDateKey(),
       activeTab: getScheduledWorkout(),
+      sessions: {
+        A: { activeSessionDate: null },
+        B: { activeSessionDate: null }
+      },
       daily: {
         posture: false,
         proteinGrams: 0,
@@ -178,112 +196,173 @@
       prevLoads: createEmptyLoads(),
       history: [],
       weights: {},
+      lastExportDate: null,
       timer: {
         status: 'idle', // 'idle' | 'running' | 'paused' | 'finished'
-        endTime: null,
+        endTimestamp: null,
         remainingMs: REST_DURATION_MS
       }
     };
   }
 
-  function loadState() {
+  // Safe localStorage wrapper with graceful degradation
+  let storageWarningMsg = '';
+
+  function safeStorageGet(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch (_) {
+      storageWarningMsg = 'STORAGE UNAVAILABLE — RUNNING IN MEMORY ONLY';
+      return null;
+    }
+  }
+
+  function safeStorageSet(key, value) {
+    try {
+      localStorage.setItem(key, value);
+      return true;
+    } catch (_) {
+      storageWarningMsg = 'STORAGE UNAVAILABLE — CHANGES NOT SAVED';
+      renderStorageNotice();
+      return false;
+    }
+  }
+
+  function safeStorageRemove(key) {
+    try {
+      localStorage.removeItem(key);
+    } catch (_) {
+      storageWarningMsg = 'STORAGE UNAVAILABLE — RUNNING IN MEMORY ONLY';
+      renderStorageNotice();
+    }
+  }
+
+  function hydrateState(parsed) {
     const todayKey = getLocalDateKey();
     const currentWeekKey = getWeekKey();
-    let parsed = null;
-
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-      if (raw) parsed = JSON.parse(raw);
-    } catch (_) {
-      parsed = null;
-    }
-
     const base = createDefaultState();
 
-    if (parsed && typeof parsed === 'object') {
-      if (parsed.activeTab === 'A' || parsed.activeTab === 'B') {
-        base.activeTab = parsed.activeTab;
-      } else if (parsed.activeView === 'A' || parsed.activeView === 'B') {
-        base.activeTab = parsed.activeView;
-      }
+    if (!parsed || typeof parsed !== 'object') return base;
 
-      // Persist sets continuously across midnight unless finalized
-      if (parsed.sets && typeof parsed.sets === 'object') {
-        for (const key of Object.keys(base.sets)) {
-          if (Array.isArray(parsed.sets[key]) && parsed.sets[key].length === 3) {
-            base.sets[key] = parsed.sets[key].map(Boolean);
-          }
+    if (parsed.activeTab === 'A' || parsed.activeTab === 'B') {
+      base.activeTab = parsed.activeTab;
+    } else if (parsed.activeView === 'A' || parsed.activeView === 'B') {
+      base.activeTab = parsed.activeView;
+    }
+
+    // Hydrate activeSessionDate per workout
+    if (parsed.sessions && typeof parsed.sessions === 'object') {
+      for (const id of ['A', 'B']) {
+        const s = parsed.sessions[id];
+        if (s && typeof s.activeSessionDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.activeSessionDate)) {
+          base.sessions[id].activeSessionDate = s.activeSessionDate;
         }
       }
+    }
 
-      if (parsed.loads && typeof parsed.loads === 'object') {
-        for (const key of Object.keys(base.loads)) {
-          if (typeof parsed.loads[key] === 'string') {
-            base.loads[key] = parsed.loads[key];
-          }
+    // Persist sets continuously across midnight unless finalized
+    if (parsed.sets && typeof parsed.sets === 'object') {
+      for (const key of Object.keys(base.sets)) {
+        if (Array.isArray(parsed.sets[key]) && parsed.sets[key].length === 3) {
+          base.sets[key] = parsed.sets[key].map(Boolean);
         }
       }
+    }
 
-      if (parsed.prevLoads && typeof parsed.prevLoads === 'object') {
-        for (const key of Object.keys(base.prevLoads)) {
-          if (typeof parsed.prevLoads[key] === 'string') {
-            base.prevLoads[key] = parsed.prevLoads[key];
-          }
+    if (parsed.loads && typeof parsed.loads === 'object') {
+      for (const key of Object.keys(base.loads)) {
+        if (typeof parsed.loads[key] === 'string') {
+          base.loads[key] = parsed.loads[key];
         }
       }
+    }
 
-      if (Array.isArray(parsed.history)) {
-        base.history = parsed.history.filter(
-          (entry) => entry && typeof entry === 'object' && typeof entry.date === 'string' && (entry.workout === 'A' || entry.workout === 'B')
-        );
-      }
-
-      if (parsed.weights && typeof parsed.weights === 'object') {
-        for (const [wk, val] of Object.entries(parsed.weights)) {
-          if (/^\d{4}-\d{2}-\d{2}$/.test(wk) && typeof val === 'number' && Number.isFinite(val)) {
-            base.weights[wk] = Math.round(val * 10) / 10;
-          }
+    if (parsed.prevLoads && typeof parsed.prevLoads === 'object') {
+      for (const key of Object.keys(base.prevLoads)) {
+        if (typeof parsed.prevLoads[key] === 'string' && parsed.prevLoads[key].trim()) {
+          base.prevLoads[key] = parsed.prevLoads[key].trim();
         }
       }
+    }
 
-      // Daily Posture and Protein reset at midnight
-      if (parsed.dateKey === todayKey && parsed.daily) {
-        base.daily.posture = Boolean(parsed.daily.posture);
-        const grams = typeof parsed.daily.proteinGrams === 'number' && Number.isFinite(parsed.daily.proteinGrams)
-          ? Math.max(0, Math.round(parsed.daily.proteinGrams))
-          : 0;
-        base.daily.proteinGrams = grams;
-        base.daily.nutrition = grams >= PROTEIN_COMPLETE_MIN;
-      }
+    if (Array.isArray(parsed.history)) {
+      base.history = parsed.history.filter(
+        (entry) => entry && typeof entry === 'object' && typeof entry.date === 'string' && (entry.workout === 'A' || entry.workout === 'B')
+      );
+    }
 
-      // Weekly completion flags belong to the active week
-      if (parsed.weekKey === currentWeekKey) {
-        if (parsed.completedWorkouts) {
-          base.completedWorkouts.A = Boolean(parsed.completedWorkouts.A);
-          base.completedWorkouts.B = Boolean(parsed.completedWorkouts.B);
-        }
-        if (parsed.lastLoggedBanner && typeof parsed.lastLoggedBanner === 'object') {
-          base.lastLoggedBanner.A = typeof parsed.lastLoggedBanner.A === 'string' ? parsed.lastLoggedBanner.A : null;
-          base.lastLoggedBanner.B = typeof parsed.lastLoggedBanner.B === 'string' ? parsed.lastLoggedBanner.B : null;
+    if (parsed.weights && typeof parsed.weights === 'object') {
+      for (const [wk, val] of Object.entries(parsed.weights)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(wk) && typeof val === 'number' && Number.isFinite(val)) {
+          base.weights[wk] = Math.round(val * 10) / 10;
         }
       }
+    }
 
-      if (parsed.timer && typeof parsed.timer === 'object') {
-        if (parsed.timer.status === 'running' && typeof parsed.timer.endTime === 'number') {
-          const left = parsed.timer.endTime - Date.now();
-          if (left > 0) {
-            base.timer.status = 'running';
-            base.timer.endTime = parsed.timer.endTime;
-            base.timer.remainingMs = left;
-          }
-        } else if (parsed.timer.status === 'paused' && typeof parsed.timer.remainingMs === 'number') {
-          base.timer.status = 'paused';
-          base.timer.remainingMs = Math.max(1000, parsed.timer.remainingMs);
+    if (typeof parsed.lastExportDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.lastExportDate)) {
+      base.lastExportDate = parsed.lastExportDate;
+    }
+
+    // Daily Posture and Protein reset at midnight
+    if (parsed.dateKey === todayKey && parsed.daily) {
+      base.daily.posture = Boolean(parsed.daily.posture);
+      const grams = typeof parsed.daily.proteinGrams === 'number' && Number.isFinite(parsed.daily.proteinGrams)
+        ? Math.max(0, Math.round(parsed.daily.proteinGrams))
+        : 0;
+      base.daily.proteinGrams = grams;
+      base.daily.nutrition = grams >= PROTEIN_COMPLETE_MIN;
+    }
+
+    // Weekly completion flags belong to the active week
+    if (parsed.weekKey === currentWeekKey) {
+      if (parsed.completedWorkouts) {
+        base.completedWorkouts.A = Boolean(parsed.completedWorkouts.A);
+        base.completedWorkouts.B = Boolean(parsed.completedWorkouts.B);
+      }
+      if (parsed.lastLoggedBanner && typeof parsed.lastLoggedBanner === 'object') {
+        base.lastLoggedBanner.A = typeof parsed.lastLoggedBanner.A === 'string' ? parsed.lastLoggedBanner.A : null;
+        base.lastLoggedBanner.B = typeof parsed.lastLoggedBanner.B === 'string' ? parsed.lastLoggedBanner.B : null;
+      }
+    }
+
+    // Wall-clock drift-proof timer restoration
+    if (parsed.timer && typeof parsed.timer === 'object') {
+      const ts = typeof parsed.timer.endTimestamp === 'number'
+        ? parsed.timer.endTimestamp
+        : (typeof parsed.timer.endTime === 'number' ? parsed.timer.endTime : null);
+      if (parsed.timer.status === 'running' && ts !== null) {
+        const left = ts - Date.now();
+        if (left > 0) {
+          base.timer.status = 'running';
+          base.timer.endTimestamp = ts;
+          base.timer.remainingMs = left;
+        } else {
+          base.timer.status = 'finished';
+          base.timer.endTimestamp = null;
+          base.timer.remainingMs = 0;
         }
+      } else if (parsed.timer.status === 'paused' && typeof parsed.timer.remainingMs === 'number') {
+        base.timer.status = 'paused';
+        base.timer.endTimestamp = null;
+        base.timer.remainingMs = Math.max(1000, parsed.timer.remainingMs);
       }
     }
 
     return base;
+  }
+
+  function loadState() {
+    let parsed = null;
+    const raw = safeStorageGet(STORAGE_KEY) || safeStorageGet(LEGACY_STORAGE_KEY);
+    if (raw) {
+      try {
+        parsed = JSON.parse(raw);
+      } catch (_) {
+        parsed = null;
+        storageWarningMsg = 'STORAGE CORRUPTED — RESET TO DEFAULT STATE';
+      }
+    }
+    return hydrateState(parsed);
   }
 
   let state = loadState();
@@ -291,7 +370,14 @@
   let lastOpenedCueId = null;
   let proteinStripOpen = false;
   let timerTickId = null;
+  let flashTimerId = null;
   let audioCtx = null;
+
+  // Failsafe transient state
+  let finishConfirm = null;       // { workoutId, timerId }
+  let lastLogUndo = null;         // { workoutId, dateKey, prevSets, prevCompleted, prevBanner, prevSessionDate, prevLoadsSnapshot, historyEntry, timerId }
+  let proteinUndo = null;         // { lastProteinCount, timerId }
+  let clearHistoryConfirmId = null;
 
   function reconcileMidnightAndWeek() {
     let changed = false;
@@ -306,7 +392,6 @@
       state.weekKey = currentWeekKey;
       state.completedWorkouts = { A: false, B: false };
       state.lastLoggedBanner = { A: null, B: null };
-      // Note: active sets are NOT wiped at midnight/rollover unless finalized via Finish Workout
       changed = true;
     }
     return changed;
@@ -314,14 +399,14 @@
 
   function saveState() {
     reconcileMidnightAndWeek();
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (_) {}
+    safeStorageSet(STORAGE_KEY, JSON.stringify(state));
   }
 
   // DOM Elements
   const el = {
     openMenuBtn: document.getElementById('openMenuBtn'),
+    menuBackupDot: document.getElementById('menuBackupDot'),
+    storageNotice: document.getElementById('storageNotice'),
     closeMenuBtn: document.getElementById('closeMenuBtn'),
     drawerBackdrop: document.getElementById('drawerBackdrop'),
     menuDrawer: document.getElementById('menuDrawer'),
@@ -330,13 +415,22 @@
     proteinToggle: document.getElementById('proteinToggle'),
     proteinText: document.getElementById('proteinText'),
     proteinStrip: document.getElementById('proteinStrip'),
+    proteinResetBtn: document.getElementById('proteinResetBtn'),
     tabA: document.getElementById('tabA'),
     tabB: document.getElementById('tabB'),
+    staleBanner: document.getElementById('staleBanner'),
+    staleBannerCopy: document.getElementById('staleBannerCopy'),
+    staleLogBtn: document.getElementById('staleLogBtn'),
+    staleResumeBtn: document.getElementById('staleResumeBtn'),
+    staleDiscardBtn: document.getElementById('staleDiscardBtn'),
     exerciseList: document.getElementById('exerciseList'),
     asciiStagePre: document.getElementById('asciiStagePre'),
     asciiStageCaption: document.getElementById('asciiStageCaption'),
     finishWorkoutBtn: document.getElementById('finishWorkoutBtn'),
     sessionConfirm: document.getElementById('sessionConfirm'),
+    sessionConfirmText: document.getElementById('sessionConfirmText'),
+    undoFinishBtn: document.getElementById('undoFinishBtn'),
+    restBar: document.getElementById('restBar'),
     restTime: document.getElementById('restTime'),
     timerPlus15Btn: document.getElementById('timerPlus15Btn'),
     timerStartPauseBtn: document.getElementById('timerStartPauseBtn'),
@@ -344,6 +438,7 @@
     weightForm: document.getElementById('weightForm'),
     weightInput: document.getElementById('weightInput'),
     weightLog: document.getElementById('weightLog'),
+    backupOverdueNotice: document.getElementById('backupOverdueNotice'),
     exportJsonBtn: document.getElementById('exportJsonBtn'),
     importJsonBtn: document.getElementById('importJsonBtn'),
     importFileInput: document.getElementById('importFileInput'),
@@ -437,10 +532,35 @@
         stop: () => {}
       };
 
-  function anySetActiveInWorkout(workoutId) {
+  function countCheckedSets(workoutId) {
     const workout = WORKOUTS[workoutId];
-    if (!workout) return false;
-    return workout.exercises.some((ex) => (state.sets[ex.id] || []).some(Boolean));
+    if (!workout) return 0;
+    let count = 0;
+    workout.exercises.forEach((ex) => {
+      (state.sets[ex.id] || []).forEach((done) => {
+        if (done) count += 1;
+      });
+    });
+    return count;
+  }
+
+  function getStaleSession() {
+    const todayKey = getLocalDateKey();
+    const order = state.activeTab === 'A' ? ['A', 'B'] : ['B', 'A'];
+    for (const id of order) {
+      const count = countCheckedSets(id);
+      const sessDate = state.sessions[id] && state.sessions[id].activeSessionDate;
+      if (count >= 1 && sessDate && sessDate < todayKey) {
+        return { id, date: sessDate, count };
+      }
+    }
+    return null;
+  }
+
+  function isBackupOverdue() {
+    if (state.history.length < 3) return false;
+    if (!state.lastExportDate) return true;
+    return daysBetweenKeys(state.lastExportDate, getLocalDateKey()) >= BACKUP_OVERDUE_DAYS;
   }
 
   function getOpenCueInActiveWorkout() {
@@ -481,15 +601,14 @@
       stage.play('idle', { isDoneToday: true, caption: 'done for today.' });
       return;
     }
-    if (anySetActiveInWorkout(state.activeTab)) {
-      // Mid-session active stance
+    if (countCheckedSets(state.activeTab) > 0) {
       stage.play('rest_ready', { caption: 'in session.' });
       return;
     }
     stage.play('idle', { isDoneToday: false, caption: 'ready.' });
   }
 
-  // Rest Timer Controls
+  // Drift-Proof Wall-Clock Rest Timer Controls
   function formatMs(ms) {
     const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
     const minutes = Math.floor(totalSeconds / 60);
@@ -504,12 +623,30 @@
     }
   }
 
+  function triggerTimerVisualFlash() {
+    if (flashTimerId !== null) {
+      clearTimeout(flashTimerId);
+      flashTimerId = null;
+    }
+    el.restBar.classList.add('is-flash');
+    flashTimerId = setTimeout(() => {
+      el.restBar.classList.remove('is-flash');
+      flashTimerId = null;
+    }, 1500);
+  }
+
   function startRestTimer(durationMs = REST_DURATION_MS, opts = {}) {
     unlockAudio();
     clearTimerInterval();
+    if (flashTimerId !== null) {
+      clearTimeout(flashTimerId);
+      flashTimerId = null;
+    }
+    el.restBar.classList.remove('is-flash');
+
     state.timer.status = 'running';
     state.timer.remainingMs = durationMs;
-    state.timer.endTime = Date.now() + durationMs;
+    state.timer.endTimestamp = Date.now() + durationMs;
     saveState();
     renderTimer();
     if (!opts.deferStage) {
@@ -518,16 +655,16 @@
         totalMs: Math.max(REST_DURATION_MS, durationMs)
       });
     }
-    timerTickId = setInterval(tickRestTimer, 200);
+    timerTickId = setInterval(reconcileRestTimer, 200);
   }
 
   function pauseRestTimer() {
     if (state.timer.status !== 'running') return;
     clearTimerInterval();
-    const left = Math.max(0, state.timer.endTime - Date.now());
+    const left = Math.max(0, (state.timer.endTimestamp || 0) - Date.now());
     state.timer.status = left > 0 ? 'paused' : 'idle';
     state.timer.remainingMs = left > 0 ? left : REST_DURATION_MS;
-    state.timer.endTime = null;
+    state.timer.endTimestamp = null;
     saveState();
     renderTimer();
     syncBaselineStage();
@@ -535,18 +672,23 @@
 
   function resetRestTimer() {
     clearTimerInterval();
+    if (flashTimerId !== null) {
+      clearTimeout(flashTimerId);
+      flashTimerId = null;
+    }
+    el.restBar.classList.remove('is-flash');
     state.timer.status = 'idle';
     state.timer.remainingMs = REST_DURATION_MS;
-    state.timer.endTime = null;
+    state.timer.endTimestamp = null;
     saveState();
     renderTimer();
     syncBaselineStage();
   }
 
   function addFifteenSeconds() {
-    if (state.timer.status === 'running' && state.timer.endTime) {
-      state.timer.endTime += PLUS_STEP_MS;
-      state.timer.remainingMs = Math.max(0, state.timer.endTime - Date.now());
+    if (state.timer.status === 'running' && state.timer.endTimestamp) {
+      state.timer.endTimestamp += PLUS_STEP_MS;
+      state.timer.remainingMs = Math.max(0, state.timer.endTimestamp - Date.now());
       saveState();
       renderTimer();
       stage.updateRest(state.timer.remainingMs, Math.max(REST_DURATION_MS, state.timer.remainingMs));
@@ -562,19 +704,20 @@
     }
   }
 
-  function tickRestTimer() {
-    if (state.timer.status !== 'running' || !state.timer.endTime) {
+  function reconcileRestTimer() {
+    if (state.timer.status !== 'running' || !state.timer.endTimestamp) {
       clearTimerInterval();
       return;
     }
-    const remaining = state.timer.endTime - Date.now();
+    const remaining = state.timer.endTimestamp - Date.now();
     if (remaining <= 0) {
       clearTimerInterval();
       state.timer.status = 'finished';
       state.timer.remainingMs = 0;
-      state.timer.endTime = null;
+      state.timer.endTimestamp = null;
       saveState();
       renderTimer();
+      triggerTimerVisualFlash();
       playBeepCue();
       stage.play('rest_ready', {
         durationMs: 2000,
@@ -604,7 +747,65 @@
     }
   }
 
+  // Failsafe Helpers (Confirmations & Undo)
+  function clearFinishConfirm() {
+    if (finishConfirm) {
+      clearTimeout(finishConfirm.timerId);
+      finishConfirm = null;
+    }
+  }
+
+  function clearLastLogUndo() {
+    if (lastLogUndo) {
+      clearTimeout(lastLogUndo.timerId);
+      lastLogUndo = null;
+    }
+  }
+
+  function clearProteinUndo() {
+    if (proteinUndo) {
+      clearTimeout(proteinUndo.timerId);
+      proteinUndo = null;
+    }
+  }
+
+  function clearHistoryConfirmReset() {
+    if (clearHistoryConfirmId !== null) {
+      clearTimeout(clearHistoryConfirmId);
+      clearHistoryConfirmId = null;
+    }
+    el.clearHistoryBtn.textContent = 'Clear History';
+    el.clearHistoryBtn.classList.remove('is-confirming');
+  }
+
   // Renderers
+  function renderStorageNotice() {
+    if (storageWarningMsg) {
+      el.storageNotice.textContent = storageWarningMsg;
+      el.storageNotice.hidden = false;
+    } else {
+      el.storageNotice.textContent = '';
+      el.storageNotice.hidden = true;
+    }
+  }
+
+  function renderBackupNudge() {
+    const overdue = isBackupOverdue();
+    el.menuBackupDot.hidden = !overdue;
+    el.backupOverdueNotice.hidden = !overdue;
+  }
+
+  function renderStaleBanner() {
+    const stale = getStaleSession();
+    if (!stale) {
+      el.staleBanner.hidden = true;
+      return;
+    }
+    el.staleBannerCopy.textContent = `UNLOGGED WORKOUT ${stale.id} FROM ${stale.date} (${stale.count}/15 SETS)`;
+    el.staleLogBtn.textContent = `LOG FOR ${stale.date}`;
+    el.staleBanner.hidden = false;
+  }
+
   function renderDailyStrip() {
     el.postureToggle.setAttribute('aria-checked', String(state.daily.posture));
     el.postureText.textContent = state.daily.posture ? '[✓] Posture' : '[ ] Posture';
@@ -619,6 +820,14 @@
     el.proteinText.textContent = complete
       ? `[✓] Protein ${grams}/${PROTEIN_GOAL_GRAMS}g`
       : `Protein ${grams}/${PROTEIN_GOAL_GRAMS}g`;
+
+    if (proteinUndo) {
+      el.proteinResetBtn.textContent = 'UNDO';
+      el.proteinResetBtn.setAttribute('data-protein-action', 'undo');
+    } else {
+      el.proteinResetBtn.textContent = 'Reset';
+      el.proteinResetBtn.setAttribute('data-protein-action', 'reset');
+    }
   }
 
   function renderTabs() {
@@ -626,6 +835,43 @@
     el.tabB.setAttribute('aria-selected', String(state.activeTab === 'B'));
     el.tabA.textContent = `${WORKOUTS.A.tabLabel}${state.completedWorkouts.A ? ' [✓]' : ''}`;
     el.tabB.textContent = `${WORKOUTS.B.tabLabel}${state.completedWorkouts.B ? ' [✓]' : ''}`;
+  }
+
+  function renderFinishButton() {
+    const id = state.activeTab;
+    const workout = WORKOUTS[id];
+    const checkedCount = countCheckedSets(id);
+
+    if (finishConfirm && finishConfirm.workoutId === id) {
+      if (checkedCount === 0) {
+        el.finishWorkoutBtn.textContent = '0 SETS CHECKED — TAP AGAIN TO LOG';
+      } else {
+        el.finishWorkoutBtn.textContent = `${checkedCount}/15 SETS — TAP AGAIN TO LOG PARTIAL`;
+      }
+      return;
+    }
+
+    if (checkedCount === 15) {
+      el.finishWorkoutBtn.textContent = `ALL 15 SETS DONE — FINISH WORKOUT ${id}`;
+    } else {
+      el.finishWorkoutBtn.textContent = `Finish ${workout.title}`;
+    }
+  }
+
+  function renderSessionConfirmBanner() {
+    const id = state.activeTab;
+    const loggedDate = state.lastLoggedBanner[id];
+    const canUndo = Boolean(lastLogUndo && lastLogUndo.workoutId === id);
+
+    if (loggedDate) {
+      el.sessionConfirmText.textContent = `LOGGED FOR ${loggedDate}`;
+      el.undoFinishBtn.hidden = !canUndo;
+      el.sessionConfirm.hidden = false;
+    } else {
+      el.sessionConfirmText.textContent = '';
+      el.undoFinishBtn.hidden = true;
+      el.sessionConfirm.hidden = true;
+    }
   }
 
   function renderWorkoutTable() {
@@ -665,7 +911,7 @@
       nameBtn.appendChild(schemeSpan);
       leftCell.appendChild(nameBtn);
 
-      // Middle Cell: Load Input
+      // Middle Cell: Load Input (protected ghost placeholder)
       const loadCell = document.createElement('div');
       loadCell.className = 'exercise-cell-load';
       loadCell.setAttribute('role', 'cell');
@@ -694,8 +940,12 @@
         stage.play('load', { caption: 'load updated.' });
       });
       loadInput.addEventListener('blur', () => {
-        state.loads[exercise.id] = loadInput.value.trim();
-        loadInput.value = state.loads[exercise.id];
+        const trimmed = loadInput.value.trim();
+        state.loads[exercise.id] = trimmed;
+        loadInput.value = trimmed;
+        // Never overwrite prevLoads if user accidentally cleared the input
+        const ghost = state.prevLoads[exercise.id];
+        loadInput.placeholder = ghost ? `prev: ${ghost}` : 'Load';
         saveState();
         if (editedLoad) {
           stage.play('load', {
@@ -755,16 +1005,8 @@
       el.exerciseList.appendChild(row);
     });
 
-    el.finishWorkoutBtn.textContent = `Finish ${workout.title}`;
-
-    const loggedDate = state.lastLoggedBanner[workout.id];
-    if (loggedDate) {
-      el.sessionConfirm.textContent = `LOGGED FOR ${loggedDate}`;
-      el.sessionConfirm.hidden = false;
-    } else {
-      el.sessionConfirm.textContent = '';
-      el.sessionConfirm.hidden = true;
-    }
+    renderFinishButton();
+    renderSessionConfirmBanner();
   }
 
   function renderWeightLog() {
@@ -783,7 +1025,6 @@
       return;
     }
 
-    // Compact 4-week delta log (most recent 4 weeks, newest first)
     const recentFour = sortedWeeks.slice(-4).reverse();
     recentFour.forEach((wk) => {
       const idx = sortedWeeks.indexOf(wk);
@@ -821,8 +1062,11 @@
   }
 
   function renderAll() {
+    renderStorageNotice();
+    renderBackupNudge();
     renderDailyStrip();
     renderTabs();
+    renderStaleBanner();
     renderWorkoutTable();
     renderTimer();
     renderWeightLog();
@@ -831,62 +1075,157 @@
 
   // User Actions
   function toggleExerciseSet(workoutId, exerciseId, setIdx, btn) {
+    clearFinishConfirm();
     const nextVal = !state.sets[exerciseId][setIdx];
     state.sets[exerciseId][setIdx] = nextVal;
     btn.setAttribute('aria-pressed', String(nextVal));
 
     if (nextVal) {
+      // Record activeSessionDate whenever a set is marked complete
+      state.sessions[workoutId].activeSessionDate = getLocalDateKey();
       startRestTimer(REST_DURATION_MS, { deferStage: true });
       stage.play(exerciseId, {
         reps: 2,
         onComplete: () => syncBaselineStage()
       });
     } else {
-      syncBaselineStage();
+      // Unchecking must NEVER reset or stop an already-running rest timer
+      if (countCheckedSets(workoutId) === 0) {
+        state.sessions[workoutId].activeSessionDate = null;
+      }
+      if (state.timer.status !== 'running') {
+        syncBaselineStage();
+      }
     }
 
     saveState();
+    renderFinishButton();
+    renderStaleBanner();
   }
 
-  function finishActiveWorkout() {
-    const id = state.activeTab;
-    const workout = WORKOUTS[id];
+  function logWorkoutSession(workoutId, logDateKey, opts = {}) {
+    const workout = WORKOUTS[workoutId];
     if (!workout) return;
 
-    const todayKey = getLocalDateKey();
+    clearFinishConfirm();
+    clearLastLogUndo();
+
+    // Snapshot pre-log state for 8-second UNDO
+    const prevSets = {};
+    const prevLoadsSnapshot = {};
     const sessionLoads = {};
 
     workout.exercises.forEach((ex) => {
+      prevSets[ex.id] = [...(state.sets[ex.id] || [false, false, false])];
+      prevLoadsSnapshot[ex.id] = state.prevLoads[ex.id] || '';
+
       const val = (state.loads[ex.id] || '').trim();
       if (val) {
         sessionLoads[ex.id] = val;
         state.prevLoads[ex.id] = val;
       } else if (state.prevLoads[ex.id]) {
+        // Never overwrite history with empty string; preserve lastCompletedLoad
         sessionLoads[ex.id] = state.prevLoads[ex.id];
       }
       state.sets[ex.id] = [false, false, false];
     });
 
-    state.completedWorkouts[id] = true;
-    state.lastLoggedBanner[id] = todayKey;
-    state.history.push({
-      date: todayKey,
-      workout: id,
+    const prevCompleted = state.completedWorkouts[workoutId];
+    const prevBanner = state.lastLoggedBanner[workoutId];
+    const prevSessionDate = state.sessions[workoutId].activeSessionDate;
+
+    state.sessions[workoutId].activeSessionDate = null;
+    state.completedWorkouts[workoutId] = true;
+    state.lastLoggedBanner[workoutId] = logDateKey;
+
+    const historyEntry = {
+      date: logDateKey,
+      workout: workoutId,
       loads: sessionLoads
-    });
+    };
+    state.history.push(historyEntry);
+
+    if (opts.allowUndo !== false) {
+      const undoTimerId = setTimeout(() => {
+        lastLogUndo = null;
+        renderSessionConfirmBanner();
+      }, 8000);
+      lastLogUndo = {
+        workoutId,
+        dateKey: logDateKey,
+        prevSets,
+        prevCompleted,
+        prevBanner,
+        prevSessionDate,
+        prevLoadsSnapshot,
+        historyEntry,
+        timerId: undoTimerId
+      };
+    }
 
     saveState();
+    renderBackupNudge();
     renderTabs();
+    renderStaleBanner();
     renderWorkoutTable();
 
     stage.play('finish', {
-      dateLabel: todayKey,
+      dateLabel: logDateKey,
       onComplete: () => syncBaselineStage()
     });
   }
 
+  function handleFinishWorkoutClick() {
+    const id = state.activeTab;
+    const checkedCount = countCheckedSets(id);
+
+    if (checkedCount === 15) {
+      logWorkoutSession(id, getLocalDateKey(), { allowUndo: true });
+      return;
+    }
+
+    // 2-tap confirmation guardrail for 0 or 1..14 sets (no browser alert/confirm)
+    if (finishConfirm && finishConfirm.workoutId === id) {
+      logWorkoutSession(id, getLocalDateKey(), { allowUndo: true });
+      return;
+    }
+
+    clearFinishConfirm();
+    const tid = setTimeout(() => {
+      finishConfirm = null;
+      renderFinishButton();
+    }, 4000);
+    finishConfirm = { workoutId: id, timerId: tid };
+    renderFinishButton();
+  }
+
+  function undoLastWorkoutLog() {
+    if (!lastLogUndo) return;
+    const snap = lastLogUndo;
+    clearLastLogUndo();
+
+    const idx = state.history.lastIndexOf(snap.historyEntry);
+    if (idx !== -1) {
+      state.history.splice(idx, 1);
+    }
+
+    Object.keys(snap.prevSets).forEach((exId) => {
+      state.sets[exId] = [...snap.prevSets[exId]];
+      state.prevLoads[exId] = snap.prevLoadsSnapshot[exId];
+    });
+
+    state.completedWorkouts[snap.workoutId] = snap.prevCompleted;
+    state.lastLoggedBanner[snap.workoutId] = snap.prevBanner;
+    state.sessions[snap.workoutId].activeSessionDate = snap.prevSessionDate;
+
+    saveState();
+    renderAll();
+    syncBaselineStage();
+  }
+
   function adjustProtein(delta) {
     reconcileMidnightAndWeek();
+    clearProteinUndo();
     const prev = state.daily.proteinGrams || 0;
     const next = Math.max(0, Math.min(400, prev + delta));
     state.daily.proteinGrams = next;
@@ -986,40 +1325,69 @@
   }
 
   function exportDataJson() {
+    const todayKey = getLocalDateKey();
+    state.lastExportDate = todayKey;
     saveState();
+    renderBackupNudge();
     const json = JSON.stringify(state, null, 2);
-    downloadBlob(json, 'application/json;charset=utf-8', `hedi-backup-${getLocalDateKey()}.json`);
-    setBackupStatus(`EXPORTED: hedi-backup-${getLocalDateKey()}.json`);
+    downloadBlob(json, 'application/json;charset=utf-8', `hedi-backup-${todayKey}.json`);
+    setBackupStatus(`EXPORTED: hedi-backup-${todayKey}.json`);
+  }
+
+  function isValidBackupObject(parsed) {
+    return Boolean(
+      parsed &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed) &&
+      Array.isArray(parsed.history) &&
+      parsed.sessions &&
+      typeof parsed.sessions === 'object' &&
+      !Array.isArray(parsed.sessions) &&
+      parsed.daily &&
+      typeof parsed.daily === 'object' &&
+      !Array.isArray(parsed.daily)
+    );
   }
 
   function importDataJson(rawText) {
     try {
       const parsed = JSON.parse(rawText);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('Malformed JSON backup');
+      if (!isValidBackupObject(parsed)) {
+        throw new Error('Missing expected keys');
       }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-      state = loadState();
-      saveState();
+      const hydrated = hydrateState(parsed);
+      const serialized = JSON.stringify(hydrated);
+      if (!safeStorageSet(STORAGE_KEY, serialized)) {
+        return;
+      }
+      state = hydrated;
+      clearFinishConfirm();
+      clearLastLogUndo();
+      clearProteinUndo();
       renderAll();
       syncBaselineStage();
       setBackupStatus('BACKUP RESTORED.');
     } catch (_) {
-      setBackupStatus('ERROR: INVALID JSON BACKUP FILE.');
+      setBackupStatus('INVALID BACKUP FILE — NOTHING CHANGED');
     }
   }
 
-  function clearAllHistory() {
-    const ok = typeof window.confirm === 'function'
-      ? window.confirm('Clear all workout history, loads, and weights?')
-      : true;
-    if (!ok) return;
+  function handleClearHistoryClick() {
+    if (clearHistoryConfirmId === null) {
+      el.clearHistoryBtn.textContent = 'CONFIRM WIPE? (TAP AGAIN)';
+      el.clearHistoryBtn.classList.add('is-confirming');
+      clearHistoryConfirmId = setTimeout(() => {
+        clearHistoryConfirmReset();
+      }, 4000);
+      return;
+    }
 
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(LEGACY_STORAGE_KEY);
-    } catch (_) {}
-
+    clearHistoryConfirmReset();
+    clearFinishConfirm();
+    clearLastLogUndo();
+    clearProteinUndo();
+    safeStorageRemove(STORAGE_KEY);
+    safeStorageRemove(LEGACY_STORAGE_KEY);
     state = createDefaultState();
     saveState();
     renderAll();
@@ -1058,11 +1426,30 @@
       const action = btn.getAttribute('data-protein-action');
       if (action === 'reset') {
         reconcileMidnightAndWeek();
+        const prevCount = state.daily.proteinGrams || 0;
+        clearProteinUndo();
         state.daily.proteinGrams = 0;
         state.daily.nutrition = false;
+        if (prevCount > 0) {
+          const tid = setTimeout(() => {
+            proteinUndo = null;
+            renderDailyStrip();
+          }, 5000);
+          proteinUndo = { lastProteinCount: prevCount, timerId: tid };
+        }
         saveState();
         renderDailyStrip();
         stage.play('protein', { grams: 0 });
+        return;
+      }
+      if (action === 'undo' && proteinUndo) {
+        const restored = proteinUndo.lastProteinCount;
+        clearProteinUndo();
+        state.daily.proteinGrams = restored;
+        state.daily.nutrition = restored >= PROTEIN_COMPLETE_MIN;
+        saveState();
+        renderDailyStrip();
+        stage.play('protein', { grams: restored });
         return;
       }
       const delta = Number(btn.getAttribute('data-protein-delta'));
@@ -1076,9 +1463,11 @@
     tabBtn.addEventListener('click', () => {
       const target = tabBtn.getAttribute('data-view');
       if (!target || state.activeTab === target) return;
+      clearFinishConfirm();
       state.activeTab = target;
       saveState();
       renderTabs();
+      renderStaleBanner();
       renderWorkoutTable();
       stage.play('tab_switch', {
         workoutId: target,
@@ -1087,7 +1476,37 @@
     });
   });
 
-  el.finishWorkoutBtn.addEventListener('click', finishActiveWorkout);
+  // Stale Session Banner Actions
+  el.staleLogBtn.addEventListener('click', () => {
+    const stale = getStaleSession();
+    if (!stale) return;
+    logWorkoutSession(stale.id, stale.date, { allowUndo: true });
+  });
+
+  el.staleResumeBtn.addEventListener('click', () => {
+    const stale = getStaleSession();
+    if (!stale) return;
+    state.sessions[stale.id].activeSessionDate = getLocalDateKey();
+    state.activeTab = stale.id;
+    saveState();
+    renderAll();
+    syncBaselineStage();
+  });
+
+  el.staleDiscardBtn.addEventListener('click', () => {
+    const stale = getStaleSession();
+    if (!stale) return;
+    WORKOUTS[stale.id].exercises.forEach((ex) => {
+      state.sets[ex.id] = [false, false, false];
+    });
+    state.sessions[stale.id].activeSessionDate = null;
+    saveState();
+    renderAll();
+    syncBaselineStage();
+  });
+
+  el.finishWorkoutBtn.addEventListener('click', handleFinishWorkoutClick);
+  el.undoFinishBtn.addEventListener('click', undoLastWorkoutLog);
 
   el.timerStartPauseBtn.addEventListener('click', () => {
     if (state.timer.status === 'running') {
@@ -1109,8 +1528,10 @@
 
   function openMenu() {
     proteinStripOpen = false;
+    clearHistoryConfirmReset();
     renderDailyStrip();
     setBackupStatus('');
+    renderBackupNudge();
     renderWeightLog();
     renderNotificationStatus();
     el.drawerBackdrop.hidden = false;
@@ -1119,6 +1540,7 @@
   }
 
   function closeMenu() {
+    clearHistoryConfirmReset();
     el.drawerBackdrop.hidden = true;
     el.menuDrawer.hidden = true;
     el.openMenuBtn.focus();
@@ -1163,11 +1585,11 @@
       const text = await file.text();
       importDataJson(text);
     } catch (_) {
-      setBackupStatus('ERROR: FAILED TO READ FILE.');
+      setBackupStatus('INVALID BACKUP FILE — NOTHING CHANGED');
     }
   });
 
-  el.clearHistoryBtn.addEventListener('click', clearAllHistory);
+  el.clearHistoryBtn.addEventListener('click', handleClearHistoryClick);
 
   el.enableNotifBtn.addEventListener('click', async () => {
     unlockAudio();
@@ -1184,22 +1606,38 @@
     downloadBlob(generateIcsContent(), 'text/calendar;charset=utf-8', 'hedi-workout-alerts.ics');
   });
 
+  function handleForegroundResume() {
+    if (reconcileMidnightAndWeek()) saveState();
+    if (state.timer.status === 'running') {
+      reconcileRestTimer();
+      if (state.timer.status === 'running' && timerTickId === null) {
+        timerTickId = setInterval(reconcileRestTimer, 200);
+      }
+    }
+    renderAll();
+    stage.setPaused(false);
+    syncBaselineStage();
+  }
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      if (reconcileMidnightAndWeek()) saveState();
-      if (state.timer.status === 'running') tickRestTimer();
-      renderAll();
-      stage.setPaused(false);
-      syncBaselineStage();
+      handleForegroundResume();
     } else {
       stage.setPaused(true);
     }
   });
 
+  window.addEventListener('focus', () => {
+    handleForegroundResume();
+  });
+
   // Initialize
   renderAll();
   if (state.timer.status === 'running') {
-    timerTickId = setInterval(tickRestTimer, 200);
+    reconcileRestTimer();
+    if (state.timer.status === 'running') {
+      timerTickId = setInterval(reconcileRestTimer, 200);
+    }
   }
   syncBaselineStage();
 
