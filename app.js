@@ -404,6 +404,7 @@
 
   // DOM Elements
   const el = {
+    pocketTerminal: document.getElementById('pocketTerminal'),
     openMenuBtn: document.getElementById('openMenuBtn'),
     menuBackupDot: document.getElementById('menuBackupDot'),
     storageNotice: document.getElementById('storageNotice'),
@@ -531,6 +532,51 @@
         hasActiveTimers: () => false,
         stop: () => {}
       };
+
+  function findWorkoutIdForExercise(exerciseId) {
+    for (const wId of ['A', 'B']) {
+      if (WORKOUTS[wId].exercises.some((ex) => ex.id === exerciseId)) return wId;
+    }
+    return state.activeTab;
+  }
+
+  function getExerciseSetProgress(exerciseId) {
+    const arr = state.sets[exerciseId] || [false, false, false];
+    const completed = arr.filter(Boolean).length;
+    return { completed, total: arr.length };
+  }
+
+  function completeNextSetFromConsole(exerciseId) {
+    const workoutId = findWorkoutIdForExercise(exerciseId);
+    if (!state.sets[exerciseId]) {
+      state.sets[exerciseId] = [false, false, false];
+    }
+    const arr = state.sets[exerciseId];
+    let targetIdx = arr.findIndex((done) => !done);
+    let loggedSetNum = arr.length;
+    if (targetIdx !== -1) {
+      arr[targetIdx] = true;
+      loggedSetNum = targetIdx + 1;
+    }
+    clearFinishConfirm();
+    state.sessions[workoutId].activeSessionDate = getLocalDateKey();
+    saveState();
+    startRestTimer(REST_DURATION_MS, { deferStage: false });
+    renderStaleBanner();
+    renderWorkoutTable();
+    return loggedSetNum;
+  }
+
+  // Unified Interactive Set Console & Digital Push-Up Board
+  const setConsole = window.HediSetConsole && el.pocketTerminal
+    ? window.HediSetConsole.create({
+        containerEl: el.pocketTerminal,
+        getAudioContext: () => audioCtx,
+        unlockAudio,
+        getSetProgress: getExerciseSetProgress,
+        onCompleteSet: completeNextSetFromConsole
+      })
+    : null;
 
   function countCheckedSets(workoutId) {
     const workout = WORKOUTS[workoutId];
@@ -884,6 +930,7 @@
 
       const row = document.createElement('div');
       row.className = 'exercise-row';
+      row.dataset.exerciseId = exercise.id;
       row.setAttribute('role', 'row');
 
       const grid = document.createElement('div');
@@ -980,10 +1027,25 @@
       grid.appendChild(loadCell);
       grid.appendChild(setsCell);
 
+      const cueRow = document.createElement('div');
+      cueRow.className = 'exercise-cue-row';
+      cueRow.hidden = !cueOpen;
+
       const cuePara = document.createElement('p');
       cuePara.className = 'exercise-cue';
       cuePara.textContent = exercise.cue;
-      cuePara.hidden = !cueOpen;
+      cueRow.appendChild(cuePara);
+
+      if (setConsole) {
+        const consoleBtn = document.createElement('button');
+        consoleBtn.type = 'button';
+        consoleBtn.className = 'open-console-btn';
+        consoleBtn.textContent = setConsole.getEntryLabel(exercise.id);
+        consoleBtn.addEventListener('click', () => {
+          setConsole.open(exercise.id);
+        });
+        cueRow.appendChild(consoleBtn);
+      }
 
       nameBtn.addEventListener('click', () => {
         const nextOpen = !expandedCues.has(exercise.id);
@@ -997,11 +1059,11 @@
           syncBaselineStage();
         }
         nameBtn.setAttribute('aria-expanded', String(nextOpen));
-        cuePara.hidden = !nextOpen;
+        cueRow.hidden = !nextOpen;
       });
 
       row.appendChild(grid);
-      row.appendChild(cuePara);
+      row.appendChild(cueRow);
       el.exerciseList.appendChild(row);
     });
 
@@ -1552,6 +1614,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (e.defaultPrevented || (setConsole && setConsole.isOpen())) return;
       if (!el.menuDrawer.hidden) closeMenu();
       else if (proteinStripOpen) {
         proteinStripOpen = false;
