@@ -1,17 +1,16 @@
-const CACHE_NAME = 'hedi-v11';
+const CACHE_NAME = 'hedi-v12';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './ascii-stage.js',
-  './set-console.js',
-  './app.js',
   './manifest.json',
-  './favicon.svg',
-  './apple-touch-icon.png',
-  './icon-192.png',
-  './icon-512.png',
-  './icon.svg'
+  './css/styles.css',
+  './js/ascii-stage.js',
+  './js/set-console.js',
+  './js/app.js',
+  './icons/favicon.svg',
+  './icons/apple-touch-icon.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
 ];
 
 function isNetworkFirstRequest(request, url) {
@@ -20,10 +19,10 @@ function isNetworkFirstRequest(request, url) {
   return (
     p.endsWith('/') ||
     p.endsWith('/index.html') ||
-    p.endsWith('/styles.css') ||
-    p.endsWith('/ascii-stage.js') ||
-    p.endsWith('/set-console.js') ||
-    p.endsWith('/app.js')
+    p.endsWith('/css/styles.css') ||
+    p.endsWith('/js/ascii-stage.js') ||
+    p.endsWith('/js/set-console.js') ||
+    p.endsWith('/js/app.js')
   );
 }
 

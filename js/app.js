@@ -498,7 +498,7 @@
     const title = '90s rest complete';
     const options = {
       body: 'Ready for your next set.',
-      icon: './icon-192.png',
+      icon: './icons/icon-192.png',
       tag: 'hedi-rest-timer',
       renotify: true
     };
