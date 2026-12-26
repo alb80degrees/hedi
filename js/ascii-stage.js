@@ -297,7 +297,7 @@
     rows: {
       cycleMs: 1200,
       keyframe: 0.85,
-      caption: 'flat back, pull to hips.',
+      caption: 'flat back, pull to lower ribs.',
       draw(ctx, k) {
         // Rigid straight 40-deg spine from hip (50, 39.5) to shoulder (66, 26.5), head separated along spine
         const bottom = {
@@ -381,7 +381,7 @@
     leg_raises: {
       cycleMs: 1350,
       keyframe: 0.85,
-      caption: 'curl tailbone off the floor.',
+      caption: 'curl tailbone, slow uncurl.',
       draw(ctx, k) {
         // Lying flat on floor, head cleanly separated on left, legs curling pelvis up at top
         const curl = Math.max(0, (k - 0.55) / 0.45);
@@ -434,7 +434,7 @@
     single_row: {
       cycleMs: 1250,
       keyframe: 0.85,
-      caption: 'pause at top, full stretch.',
+      caption: 'full stretch, drive to hip.',
       draw(ctx, k) {
         // Bench block on right
         drawRoundRect(ctx, 68, 49, 22, 16.2, 1.2);
@@ -467,7 +467,7 @@
     rear_delts: {
       cycleMs: 1250,
       keyframe: 0.85,
-      caption: 'open wide, set shoulders back.',
+      caption: 'shoulders down, sweep wide.',
       draw(ctx, k) {
         // Slender 3/4 hinged view sweeping light dumbbells wide
         const cx = 60;
@@ -488,7 +488,7 @@
     rdl: {
       cycleMs: 1350,
       keyframe: 0.85,
-      caption: 'hips back, shave the shins.',
+      caption: 'hips back, stop when hips halt.',
       draw(ctx, k) {
         const upright = {
           head: { x: 60.0, y: 11.5 },

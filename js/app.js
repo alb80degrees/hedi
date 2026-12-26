@@ -30,14 +30,14 @@
           id: 'a2',
           name: 'Dumbbell Bent-Over Rows',
           prescription: '3×10–12',
-          cue: 'pull elbows to hips; flat back',
+          cue: 'pull to lower ribs (~45° elbows); flat back',
           sets: 3
         },
         {
           id: 'a3',
           name: 'Dumbbell Lateral Raises',
           prescription: '3×12–15',
-          cue: 'lead with elbows; no swinging',
+          cue: '30° scapular plane; lead with elbows',
           sets: 3
         },
         {
@@ -51,7 +51,7 @@
           id: 'a5',
           name: 'Pelvis-Curl Lying Leg Raises',
           prescription: '3×10–15',
-          cue: 'curl tailbone off floor at top',
+          cue: 'curl tailbone off floor; slow uncurl down',
           sets: 3
         }
       ]
@@ -76,21 +76,21 @@
           id: 'b2',
           name: 'Single-Arm Dumbbell Row',
           prescription: '3×10–12 / side',
-          cue: 'pause at top; full stretch down',
+          cue: 'braced flat back; full stretch to hip drive',
           sets: 3
         },
         {
           id: 'b3',
           name: 'Rear Delt Flyes (Light DBs)',
           prescription: '3×15',
-          cue: 'open wide; set shoulders back',
+          cue: 'shoulders down; sweep wide, minimal blade pinch',
           sets: 3
         },
         {
           id: 'b4',
           name: 'Dumbbell Romanian Deadlift (RDL)',
           prescription: '3×10–12',
-          cue: 'hinge hips back; soft knees',
+          cue: 'push hips back; stop when hips stop moving back',
           sets: 3
         },
         {
@@ -425,6 +425,8 @@
     staleResumeBtn: document.getElementById('staleResumeBtn'),
     staleDiscardBtn: document.getElementById('staleDiscardBtn'),
     exerciseList: document.getElementById('exerciseList'),
+    dailySection: document.getElementById('dailySection'),
+    asciiStageViewport: document.getElementById('asciiStageViewport'),
     asciiStagePre: document.getElementById('asciiStagePre'),
     asciiStageCaption: document.getElementById('asciiStageCaption'),
     finishWorkoutBtn: document.getElementById('finishWorkoutBtn'),
@@ -1049,17 +1051,25 @@
 
       nameBtn.addEventListener('click', () => {
         const nextOpen = !expandedCues.has(exercise.id);
+        expandedCues.clear();
+        Array.from(el.exerciseList.querySelectorAll('.exercise-row')).forEach((otherRow) => {
+          const otherBtn = otherRow.querySelector('.exercise-name-btn');
+          const otherCue = otherRow.querySelector('.exercise-cue-row');
+          if (otherBtn) otherBtn.setAttribute('aria-expanded', 'false');
+          if (otherCue) otherCue.hidden = true;
+        });
+
         if (nextOpen) {
           expandedCues.add(exercise.id);
           lastOpenedCueId = exercise.id;
+          nameBtn.setAttribute('aria-expanded', 'true');
+          cueRow.hidden = false;
           stage.play(exercise.id);
         } else {
-          expandedCues.delete(exercise.id);
-          if (lastOpenedCueId === exercise.id) lastOpenedCueId = null;
+          lastOpenedCueId = null;
           syncBaselineStage();
         }
-        nameBtn.setAttribute('aria-expanded', String(nextOpen));
-        cueRow.hidden = !nextOpen;
+        fitAsciiStage();
       });
 
       row.appendChild(grid);
@@ -1123,6 +1133,17 @@
     }
   }
 
+  function fitAsciiStage() {
+    if (!el.asciiStageViewport || !el.asciiStagePre) return;
+    const availW = el.asciiStageViewport.clientWidth;
+    const availH = el.asciiStageViewport.clientHeight;
+    const natW = el.asciiStagePre.offsetWidth || 302;
+    const natH = el.asciiStagePre.offsetHeight || 151;
+    if (availW <= 0 || availH <= 0) return;
+    const scale = Math.min(1, (availW - 4) / natW, (availH - 2) / natH);
+    el.asciiStagePre.style.transform = `translate(-50%, -50%) scale(${Math.max(0.2, scale).toFixed(3)})`;
+  }
+
   function renderAll() {
     renderStorageNotice();
     renderBackupNudge();
@@ -1133,6 +1154,7 @@
     renderTimer();
     renderWeightLog();
     renderNotificationStatus();
+    fitAsciiStage();
   }
 
   // User Actions
@@ -1694,8 +1716,22 @@
     handleForegroundResume();
   });
 
+  document.addEventListener('click', (e) => {
+    if (proteinStripOpen && el.dailySection && !el.dailySection.contains(e.target)) {
+      proteinStripOpen = false;
+      renderDailyStrip();
+    }
+  });
+
+  window.addEventListener('resize', fitAsciiStage);
+  if (typeof ResizeObserver !== 'undefined' && el.asciiStageViewport) {
+    const ro = new ResizeObserver(() => fitAsciiStage());
+    ro.observe(el.asciiStageViewport);
+  }
+
   // Initialize
   renderAll();
+  fitAsciiStage();
   if (state.timer.status === 'running') {
     reconcileRestTimer();
     if (state.timer.status === 'running') {
