@@ -86,7 +86,16 @@ input:focus-visible {
 }
 
 /* 1. Header */
+.top-bar-shell,
+.header-menu-wrap,
+.terminal-workspace,
+.ledger-pane,
+.stage-pane {
+  display: contents;
+}
+
 .terminal-header {
+  order: 1;
   height: clamp(42px, 5.6vh, 48px);
   padding: 0 14px;
   display: flex;
@@ -129,6 +138,7 @@ input:focus-visible {
 }
 
 .storage-notice {
+  order: 2;
   padding: 4px 14px;
   border-top: 1px solid var(--fg);
   background: var(--fg);
@@ -142,6 +152,7 @@ input:focus-visible {
 
 /* 2. Sub-header / Daily Strip + Floating Anchored Protein Popover */
 .daily-section {
+  order: 3;
   position: relative;
   border-top: 1px solid var(--fg);
   border-bottom: 1px solid var(--fg);
@@ -217,6 +228,7 @@ input:focus-visible {
 
 /* 3. Workout Tab Strip */
 .tab-strip {
+  order: 4;
   height: clamp(38px, 5vh, 44px);
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -249,6 +261,7 @@ input:focus-visible {
 
 /* Ultra-Compact Stale Session Recovery Banner */
 .stale-banner {
+  order: 5;
   background: var(--fg);
   color: var(--bg);
   border-bottom: 1px solid var(--fg);
@@ -298,15 +311,8 @@ input:focus-visible {
 }
 
 /* 4. Main Workspace & Compact Tabular Exercise Rows */
-.terminal-main {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
 .exercise-table {
+  order: 6;
   width: 100%;
   flex-shrink: 0;
 }
@@ -442,25 +448,30 @@ input:focus-visible {
 }
 
 /* 5. Fluid ASCII Stage (Shock Absorber) & Finish Workout Zone */
-.completion-zone {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: hidden;
-  padding: clamp(5px, 1vh, 10px) 14px;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(4px, 0.8vh, 8px);
-}
-
 .mascot-stage {
+  order: 7;
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
+  padding: clamp(5px, 1vh, 10px) 14px 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
+}
+
+.stage-desktop-hint {
+  display: none;
+}
+
+.finish-zone {
+  order: 8;
+  padding: clamp(4px, 0.8vh, 8px) 14px clamp(5px, 1vh, 10px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.8vh, 8px);
+  flex-shrink: 0;
 }
 
 .ascii-stage-viewport {
@@ -558,6 +569,7 @@ input:focus-visible {
 
 /* 6. Bottom Rest Timer Bar */
 .rest-bar {
+  order: 9;
   background: var(--bg);
   border-top: 1px solid var(--fg);
   padding: 8px 14px;
@@ -1148,6 +1160,537 @@ input:focus-visible {
 .console-complete-btn:active {
   background: var(--fg);
   color: var(--bg);
+}
+
+/* =========================================================================
+   9. Desktop 2-Column Brutalist Terminal (>= 900px)
+   Mobile (< 900px) stays 100% untouched above.
+   ========================================================================= */
+@media (min-width: 900px) {
+  body {
+    background-color: var(--desktop-bg);
+  }
+
+  .pocket-terminal {
+    width: 100%;
+    max-width: 1360px;
+    height: 100vh;
+    max-height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0 auto;
+    overflow: hidden;
+    border-left: 1px solid var(--fg);
+    border-right: 1px solid var(--fg);
+    background: var(--bg);
+  }
+
+  /* Unified 56px Single-Row Desktop Top Bar */
+  .top-bar-shell {
+    display: flex;
+    align-items: stretch;
+    height: 56px;
+    border-bottom: 1px solid var(--fg);
+    background: var(--bg);
+    flex-shrink: 0;
+    z-index: 45;
+  }
+
+  .terminal-header {
+    display: contents;
+  }
+
+  .brand-mark {
+    order: 1;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    font-size: 26px;
+    letter-spacing: -0.03em;
+  }
+
+  .daily-section {
+    order: 2;
+    border-top: none;
+    border-bottom: none;
+    display: flex;
+    align-items: stretch;
+  }
+
+  .daily-strip {
+    height: 100%;
+    display: flex;
+    align-items: stretch;
+  }
+
+  .daily-cell {
+    height: 100%;
+    padding: 0 22px;
+    font-size: 14px;
+    border-left: 1px solid var(--fg);
+  }
+
+  .protein-strip {
+    top: calc(100% + 1px);
+    left: auto;
+    right: -1px;
+    width: 300px;
+    border-top: none;
+    border-left: 1px solid var(--fg);
+    border-right: 1px solid var(--fg);
+    border-bottom: 1px solid var(--fg);
+  }
+
+  .protein-inc-btn {
+    height: 42px;
+    font-size: 13px;
+  }
+
+  .header-menu-wrap {
+    order: 3;
+    display: flex;
+    align-items: center;
+    padding: 0 18px;
+    border-left: 1px solid var(--fg);
+  }
+
+  .menu-btn {
+    font-size: 13px;
+    padding: 8px 16px;
+  }
+
+  .storage-notice {
+    order: 0;
+    border-top: none;
+    border-bottom: 1px solid var(--fg);
+    padding: 6px 24px;
+    font-size: 12px;
+  }
+
+  /* 2-Column Main Grid (Narrower Scannable Left Ledger | Wider ~60% Right Stage) */
+  .terminal-workspace {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: clamp(430px, 38vw, 520px) 1fr;
+  }
+
+  /* Left Column — Workout Ledger */
+  .ledger-pane {
+    border-right: 1px solid var(--fg);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .tab-strip,
+  .stale-banner,
+  .exercise-table,
+  .finish-zone,
+  .rest-bar {
+    order: 0;
+  }
+
+  .tab-strip {
+    height: 52px;
+  }
+
+  .tab-btn {
+    font-size: 14.5px;
+  }
+
+  .stale-banner {
+    padding: 6px 16px;
+    gap: 6px;
+  }
+
+  .stale-banner-copy {
+    font-size: 11px;
+  }
+
+  .stale-action-btn {
+    font-size: 10.5px;
+    padding: 4px 8px;
+  }
+
+  .exercise-table {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+
+  .exercise-row {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: clamp(7px, 1.1vh, 14px) 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .exercise-row:last-child {
+    border-bottom: none;
+  }
+
+  .exercise-grid {
+    gap: 10px;
+  }
+
+  .exercise-cell-left {
+    min-width: 0;
+  }
+
+  .exercise-name-btn {
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .exercise-name {
+    font-size: clamp(15px, 1.15vw, 17px);
+    line-height: 1.2;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+  }
+
+  .exercise-scheme {
+    font-size: 13px;
+  }
+
+  .load-input {
+    width: 76px;
+    height: 38px;
+    font-size: 13.5px;
+  }
+
+  .load-input::placeholder {
+    font-size: 11px;
+  }
+
+  .exercise-cell-sets {
+    gap: 6px;
+  }
+
+  .set-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 13.5px;
+  }
+
+  .exercise-cue-row {
+    margin-top: 7px;
+    gap: 10px;
+  }
+
+  .exercise-cue {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .open-console-btn {
+    font-size: 11.5px;
+    padding: 5px 10px;
+  }
+
+  /* Finish Button & Rest Bar Pinned to Bottom of Left Column */
+  .finish-zone {
+    padding: 0;
+    gap: 0;
+  }
+
+  .finish-btn {
+    height: 52px;
+    font-size: 14px;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    border-top: 1px solid var(--fg);
+  }
+
+  .logged-banner {
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    border-top: 1px solid var(--fg);
+    padding: 8px 16px;
+    font-size: 12.5px;
+  }
+
+  .inline-undo-btn {
+    font-size: 11.5px;
+    padding: 4px 10px;
+  }
+
+  .rest-bar {
+    height: 56px;
+    padding: 0 16px;
+    border-top: 1px solid var(--fg);
+  }
+
+  .rest-readout {
+    font-size: 18px;
+    gap: 8px;
+  }
+
+  .rest-controls {
+    gap: 6px;
+  }
+
+  .rest-btn {
+    font-size: 12.5px;
+    padding: 7px 12px;
+  }
+
+  /* Right Column — Scaled ASCII Stage, Docked Set Console & Docked Menu */
+  .stage-pane {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .mascot-stage {
+    order: 0;
+    flex: 1 1 0;
+    min-height: 0;
+    padding: clamp(20px, 3.5vh, 40px) 28px clamp(16px, 2.5vh, 28px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .ascii-stage-pre {
+    font-size: 10px;
+    line-height: 1.0;
+  }
+
+  .ascii-stage-caption {
+    margin: 8px 0 0;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+
+  .stage-desktop-hint {
+    display: block;
+    margin: 10px 0 0;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    color: #666666;
+    text-align: center;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  /* Docked Set Console in Right Column */
+  .set-console {
+    position: absolute;
+    inset: 0;
+  }
+
+  .console-header {
+    height: 52px;
+    padding: 0 20px;
+  }
+
+  .console-title {
+    font-size: 16px;
+  }
+
+  .console-set-badge {
+    font-size: 12px;
+  }
+
+  .console-header-actions {
+    gap: 8px;
+  }
+
+  .console-hdr-btn {
+    font-size: 12px;
+    padding: 7px 12px;
+  }
+
+  .console-schematic-panel {
+    flex: 1.2 1 0;
+    min-height: 0;
+  }
+
+  .console-mode-btn {
+    min-height: 40px;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+
+  .console-svg-box {
+    padding: clamp(12px, 2.2vh, 20px) 20px;
+  }
+
+  .console-svg {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  .console-mode-cue {
+    padding: 10px 20px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .console-pacer-stage {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: clamp(10px, 1.8vh, 18px) 20px;
+    gap: 10px;
+  }
+
+  .console-cfg-label {
+    font-size: 12px;
+    margin-right: 3px;
+  }
+
+  .console-leadin-group,
+  .console-pace-group {
+    gap: 5px;
+  }
+
+  .console-chip {
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+
+  .console-substatus {
+    font-size: 14px;
+  }
+
+  .console-rep-display {
+    font-size: clamp(36px, 3.6vw, 56px);
+    line-height: 1.05;
+  }
+
+  .console-meta-note {
+    font-size: 12px;
+  }
+
+  .console-phase-cell {
+    min-height: 52px;
+    height: 52px;
+    padding: 6px 10px;
+    font-size: clamp(15px, 1.35vw, 18px);
+  }
+
+  .console-primary-btn {
+    height: 52px;
+    font-size: 14px;
+  }
+
+  .console-secondary-row {
+    height: 56px;
+  }
+
+  .console-target-box {
+    font-size: 13.5px;
+    gap: 10px;
+  }
+
+  .console-step-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+  }
+
+  .console-complete-btn {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+
+  /* Docked Menu Drawer in Right Column */
+  .drawer-backdrop {
+    display: none !important;
+  }
+
+  .menu-drawer {
+    position: absolute;
+    inset: 0;
+    padding: 0 22px 16px;
+  }
+
+  .drawer-header {
+    height: 52px;
+  }
+
+  .drawer-title {
+    font-size: 15px;
+  }
+
+  .drawer-close-btn {
+    font-size: 13px;
+    padding: 7px 14px;
+  }
+
+  .drawer-body {
+    padding-top: clamp(12px, 2vh, 20px);
+    gap: clamp(10px, 1.8vh, 18px);
+  }
+
+  .drawer-section {
+    gap: clamp(6px, 1vh, 10px);
+    padding-bottom: clamp(10px, 1.6vh, 16px);
+  }
+
+  .drawer-heading {
+    font-size: 13.5px;
+  }
+
+  .weight-label,
+  .weight-unit {
+    font-size: 14px;
+  }
+
+  .weight-input {
+    width: 88px;
+    height: 36px;
+    font-size: 14px;
+  }
+
+  .weight-log {
+    font-size: 13px;
+    gap: 4px 12px;
+  }
+
+  .drawer-meal-line {
+    font-size: 13.5px;
+    line-height: 1.35;
+  }
+
+  .drawer-btn-row {
+    gap: 10px;
+  }
+
+  .drawer-btn {
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+
+  .backup-overdue-notice {
+    font-size: 12.5px;
+    padding: 6px 10px;
+  }
+
+  .drawer-status {
+    font-size: 13px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -19,139 +19,148 @@
 </head>
 <body>
   <div class="pocket-terminal" id="pocketTerminal">
-    <header class="terminal-header">
-      <h1 class="brand-mark">hedi</h1>
-      <button type="button" class="menu-btn" id="openMenuBtn" aria-haspopup="dialog" aria-controls="menuDrawer">
-        Menu<span class="menu-dot" id="menuBackupDot" aria-hidden="true" hidden> •</span>
-      </button>
-    </header>
+    <div class="top-bar-shell" id="topBarShell">
+      <header class="terminal-header">
+        <h1 class="brand-mark">hedi</h1>
+        <div class="header-menu-wrap">
+          <button type="button" class="menu-btn" id="openMenuBtn" aria-haspopup="dialog" aria-controls="menuDrawer">
+            Menu<span class="menu-dot" id="menuBackupDot" aria-hidden="true" hidden> •</span>
+          </button>
+        </div>
+      </header>
+
+      <section class="daily-section" id="dailySection" aria-label="Daily baseline">
+        <div class="daily-strip">
+          <button type="button" class="daily-cell" id="postureToggle" role="checkbox" aria-checked="false">
+            <span id="postureText">[ ] Posture</span>
+          </button>
+
+          <button type="button" class="daily-cell daily-cell-protein" id="proteinToggle" aria-expanded="false" aria-controls="proteinStrip">
+            <span id="proteinText">Protein 0/100g</span>
+          </button>
+        </div>
+
+        <div class="protein-strip" id="proteinStrip" role="region" aria-label="Quick protein increment" hidden>
+          <button type="button" class="protein-inc-btn" data-protein-delta="10">+10</button>
+          <button type="button" class="protein-inc-btn" data-protein-delta="25">+25</button>
+          <button type="button" class="protein-inc-btn" data-protein-delta="30">+30</button>
+          <button type="button" class="protein-inc-btn protein-reset-btn" id="proteinResetBtn" data-protein-action="reset">Reset</button>
+        </div>
+      </section>
+    </div>
 
     <div class="storage-notice" id="storageNotice" role="alert" hidden></div>
 
-    <section class="daily-section" id="dailySection" aria-label="Daily baseline">
-      <div class="daily-strip">
-        <button type="button" class="daily-cell" id="postureToggle" role="checkbox" aria-checked="false">
-          <span id="postureText">[ ] Posture</span>
-        </button>
+    <main class="terminal-workspace" id="mainContent">
+      <div class="ledger-pane" id="ledgerPane">
+        <nav class="tab-strip" role="tablist" aria-label="Workouts">
+          <button type="button" role="tab" class="tab-btn" id="tabA" data-view="A" aria-selected="true">
+            Workout A Mon
+          </button>
+          <button type="button" role="tab" class="tab-btn" id="tabB" data-view="B" aria-selected="false">
+            Workout B Fri
+          </button>
+        </nav>
 
-        <button type="button" class="daily-cell daily-cell-protein" id="proteinToggle" aria-expanded="false" aria-controls="proteinStrip">
-          <span id="proteinText">Protein 0/100g</span>
-        </button>
+        <section class="stale-banner" id="staleBanner" role="region" aria-label="Unlogged workout recovery" hidden>
+          <p class="stale-banner-copy" id="staleBannerCopy"></p>
+          <div class="stale-banner-actions">
+            <button type="button" class="stale-action-btn" id="staleLogBtn">LOG</button>
+            <button type="button" class="stale-action-btn" id="staleResumeBtn">RESUME</button>
+            <button type="button" class="stale-action-btn" id="staleDiscardBtn">DISCARD</button>
+          </div>
+        </section>
+
+        <div class="exercise-table" id="exerciseList" role="table" aria-label="Exercises"></div>
+
+        <div class="finish-zone" id="finishZone">
+          <button type="button" class="finish-btn" id="finishWorkoutBtn">Finish Workout A</button>
+          <div class="logged-banner" id="sessionConfirm" role="status" aria-live="polite" hidden>
+            <span id="sessionConfirmText"></span>
+            <button type="button" class="inline-undo-btn" id="undoFinishBtn" hidden>UNDO</button>
+          </div>
+        </div>
+
+        <footer class="rest-bar" id="restBar" aria-label="Rest timer">
+          <div class="rest-readout">
+            <span class="rest-prefix">REST</span>
+            <span class="rest-time" id="restTime">01:30</span>
+          </div>
+          <div class="rest-controls">
+            <button type="button" class="rest-btn" id="timerPlus15Btn">+15s</button>
+            <button type="button" class="rest-btn" id="timerStartPauseBtn">PAUSE</button>
+            <button type="button" class="rest-btn" id="timerResetBtn">RESET</button>
+          </div>
+        </footer>
       </div>
 
-      <div class="protein-strip" id="proteinStrip" role="region" aria-label="Quick protein increment" hidden>
-        <button type="button" class="protein-inc-btn" data-protein-delta="10">+10</button>
-        <button type="button" class="protein-inc-btn" data-protein-delta="25">+25</button>
-        <button type="button" class="protein-inc-btn" data-protein-delta="30">+30</button>
-        <button type="button" class="protein-inc-btn protein-reset-btn" id="proteinResetBtn" data-protein-action="reset">Reset</button>
-      </div>
-    </section>
-
-    <nav class="tab-strip" role="tablist" aria-label="Workouts">
-      <button type="button" role="tab" class="tab-btn" id="tabA" data-view="A" aria-selected="true">
-        Workout A Mon
-      </button>
-      <button type="button" role="tab" class="tab-btn" id="tabB" data-view="B" aria-selected="false">
-        Workout B Fri
-      </button>
-    </nav>
-
-    <section class="stale-banner" id="staleBanner" role="region" aria-label="Unlogged workout recovery" hidden>
-      <p class="stale-banner-copy" id="staleBannerCopy"></p>
-      <div class="stale-banner-actions">
-        <button type="button" class="stale-action-btn" id="staleLogBtn">LOG</button>
-        <button type="button" class="stale-action-btn" id="staleResumeBtn">RESUME</button>
-        <button type="button" class="stale-action-btn" id="staleDiscardBtn">DISCARD</button>
-      </div>
-    </section>
-
-    <main class="terminal-main" id="mainContent">
-      <div class="exercise-table" id="exerciseList" role="table" aria-label="Exercises"></div>
-
-      <div class="completion-zone">
+      <div class="stage-pane" id="stagePane">
         <section class="mascot-stage" id="asciiStageWrap" aria-label="Training figure">
           <div class="ascii-stage-viewport" id="asciiStageViewport">
             <pre class="ascii-stage-pre" id="asciiStagePre" aria-hidden="true"></pre>
           </div>
           <p class="ascii-stage-caption" id="asciiStageCaption" aria-live="off">ready.</p>
+          <p class="stage-desktop-hint" aria-hidden="true">SELECT AN EXERCISE TO OPEN CONSOLE</p>
         </section>
 
-        <button type="button" class="finish-btn" id="finishWorkoutBtn">Finish Workout A</button>
-        <div class="logged-banner" id="sessionConfirm" role="status" aria-live="polite" hidden>
-          <span id="sessionConfirmText"></span>
-          <button type="button" class="inline-undo-btn" id="undoFinishBtn" hidden>UNDO</button>
-        </div>
+        <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+        <aside class="menu-drawer" id="menuDrawer" role="dialog" aria-modal="true" aria-labelledby="menuTitle" hidden>
+          <div class="drawer-header">
+            <h2 class="drawer-title" id="menuTitle">MENU // SYSTEM</h2>
+            <button type="button" class="drawer-close-btn" id="closeMenuBtn">Close</button>
+          </div>
+
+          <div class="drawer-body">
+            <section class="drawer-section">
+              <h3 class="drawer-heading">Weekly Weight Check-In</h3>
+              <form class="weight-form" id="weightForm">
+                <label class="weight-label" for="weightInput">Weight:</label>
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  class="weight-input"
+                  id="weightInput"
+                  placeholder="53.0"
+                  maxlength="6"
+                  autocomplete="off"
+                  aria-label="Weight in kg"
+                >
+                <span class="weight-unit">kg</span>
+                <button type="submit" class="drawer-btn">Save</button>
+              </form>
+              <ul class="weight-log" id="weightLog"></ul>
+            </section>
+
+            <section class="drawer-section">
+              <h3 class="drawer-heading">Reminders</h3>
+              <div class="drawer-btn-row">
+                <button type="button" class="drawer-btn" id="enableNotifBtn">Enable Alerts</button>
+                <button type="button" class="drawer-btn" id="downloadIcsBtn">8AM &amp; 12PM .ICS</button>
+              </div>
+              <span class="drawer-status" id="notifStatusText">Permission not requested</span>
+            </section>
+
+            <section class="drawer-section">
+              <h3 class="drawer-heading">Meals (90–110g / ~2,000 kcal)</h3>
+              <p class="drawer-meal-line">1. Oats + eggs / milk / PB (~25–35g)</p>
+              <p class="drawer-meal-line">2. Rice + chicken / fish / lean pork (~35–45g)</p>
+            </section>
+
+            <section class="drawer-section">
+              <h3 class="drawer-heading">Data Backup</h3>
+              <p class="backup-overdue-notice" id="backupOverdueNotice" hidden>BACKUP OVERDUE — EXPORT JSON</p>
+              <div class="drawer-btn-row">
+                <button type="button" class="drawer-btn" id="exportJsonBtn">Export JSON</button>
+                <button type="button" class="drawer-btn" id="importJsonBtn">Import JSON</button>
+                <input type="file" id="importFileInput" accept=".json,application/json" hidden>
+              </div>
+              <p class="drawer-status" id="backupStatusText" hidden></p>
+              <button type="button" class="drawer-btn drawer-btn-danger" id="clearHistoryBtn">Clear History</button>
+            </section>
+          </div>
+        </aside>
       </div>
     </main>
-
-    <footer class="rest-bar" id="restBar" aria-label="Rest timer">
-      <div class="rest-readout">
-        <span class="rest-prefix">REST</span>
-        <span class="rest-time" id="restTime">01:30</span>
-      </div>
-      <div class="rest-controls">
-        <button type="button" class="rest-btn" id="timerPlus15Btn">+15s</button>
-        <button type="button" class="rest-btn" id="timerStartPauseBtn">PAUSE</button>
-        <button type="button" class="rest-btn" id="timerResetBtn">RESET</button>
-      </div>
-    </footer>
-
-    <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
-    <aside class="menu-drawer" id="menuDrawer" role="dialog" aria-modal="true" aria-labelledby="menuTitle" hidden>
-      <div class="drawer-header">
-        <h2 class="drawer-title" id="menuTitle">MENU // SYSTEM</h2>
-        <button type="button" class="drawer-close-btn" id="closeMenuBtn">Close</button>
-      </div>
-
-      <div class="drawer-body">
-        <section class="drawer-section">
-          <h3 class="drawer-heading">Weekly Weight Check-In</h3>
-          <form class="weight-form" id="weightForm">
-            <label class="weight-label" for="weightInput">Weight:</label>
-            <input
-              type="text"
-              inputmode="decimal"
-              class="weight-input"
-              id="weightInput"
-              placeholder="53.0"
-              maxlength="6"
-              autocomplete="off"
-              aria-label="Weight in kg"
-            >
-            <span class="weight-unit">kg</span>
-            <button type="submit" class="drawer-btn">Save</button>
-          </form>
-          <ul class="weight-log" id="weightLog"></ul>
-        </section>
-
-        <section class="drawer-section">
-          <h3 class="drawer-heading">Reminders</h3>
-          <div class="drawer-btn-row">
-            <button type="button" class="drawer-btn" id="enableNotifBtn">Enable Alerts</button>
-            <button type="button" class="drawer-btn" id="downloadIcsBtn">8AM &amp; 12PM .ICS</button>
-          </div>
-          <span class="drawer-status" id="notifStatusText">Permission not requested</span>
-        </section>
-
-        <section class="drawer-section">
-          <h3 class="drawer-heading">Meals (90–110g / ~2,000 kcal)</h3>
-          <p class="drawer-meal-line">1. Oats + eggs / milk / PB (~25–35g)</p>
-          <p class="drawer-meal-line">2. Rice + chicken / fish / lean pork (~35–45g)</p>
-        </section>
-
-        <section class="drawer-section">
-          <h3 class="drawer-heading">Data Backup</h3>
-          <p class="backup-overdue-notice" id="backupOverdueNotice" hidden>BACKUP OVERDUE — EXPORT JSON</p>
-          <div class="drawer-btn-row">
-            <button type="button" class="drawer-btn" id="exportJsonBtn">Export JSON</button>
-            <button type="button" class="drawer-btn" id="importJsonBtn">Import JSON</button>
-            <input type="file" id="importFileInput" accept=".json,application/json" hidden>
-          </div>
-          <p class="drawer-status" id="backupStatusText" hidden></p>
-          <button type="button" class="drawer-btn drawer-btn-danger" id="clearHistoryBtn">Clear History</button>
-        </section>
-      </div>
-    </aside>
   </div>
 
   <script src="./js/ascii-stage.js"></script>

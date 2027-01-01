@@ -405,6 +405,7 @@
   // DOM Elements
   const el = {
     pocketTerminal: document.getElementById('pocketTerminal'),
+    stagePane: document.getElementById('stagePane'),
     openMenuBtn: document.getElementById('openMenuBtn'),
     menuBackupDot: document.getElementById('menuBackupDot'),
     storageNotice: document.getElementById('storageNotice'),
@@ -570,9 +571,9 @@
   }
 
   // Unified Interactive Set Console & Digital Push-Up Board
-  const setConsole = window.HediSetConsole && el.pocketTerminal
+  const setConsole = window.HediSetConsole && (el.stagePane || el.pocketTerminal)
     ? window.HediSetConsole.create({
-        containerEl: el.pocketTerminal,
+        containerEl: el.stagePane || el.pocketTerminal,
         getAudioContext: () => audioCtx,
         unlockAudio,
         getSetProgress: getExerciseSetProgress,
@@ -1044,6 +1045,11 @@
         consoleBtn.className = 'open-console-btn';
         consoleBtn.textContent = setConsole.getEntryLabel(exercise.id);
         consoleBtn.addEventListener('click', () => {
+          if (!el.menuDrawer.hidden) {
+            clearHistoryConfirmReset();
+            el.drawerBackdrop.hidden = true;
+            el.menuDrawer.hidden = true;
+          }
           setConsole.open(exercise.id);
         });
         cueRow.appendChild(consoleBtn);
@@ -1140,7 +1146,10 @@
     const natW = el.asciiStagePre.offsetWidth || 302;
     const natH = el.asciiStagePre.offsetHeight || 151;
     if (availW <= 0 || availH <= 0) return;
-    const scale = Math.min(1, (availW - 4) / natW, (availH - 2) / natH);
+    const isDesktop = window.innerWidth >= 900;
+    const scale = isDesktop
+      ? Math.min((availW * 0.88) / natW, (availH * 0.82) / natH)
+      : Math.min(1, (availW - 4) / natW, (availH - 2) / natH);
     el.asciiStagePre.style.transform = `translate(-50%, -50%) scale(${Math.max(0.2, scale).toFixed(3)})`;
   }
 
